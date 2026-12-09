@@ -37,7 +37,25 @@ export async function register(f: FormData) {
   await run("INSERT INTO cleaning_plan (user_id, zone, frequency, product) VALUES (?, 'Sols', 'jour', '')", [uid]);
   await createSession({ uid, farm, email });
   const site = await origin();
-  await sendMail(
+  const total = await one<{ n: number }>("SELECT COUNT(*) AS n FROM users");
+  const notifyTo = process.env.NOTIFY_EMAIL || process.env.SMTP_USER || "contact@ecla-etudes.com";
+  // Les deux e-mails partent en même temps : bienvenue à l'éleveur, alerte à ECLA Études
+  await Promise.all([
+  sendMail(
+    notifyTo,
+    `Nouvelle inscription Mon PMS : ${farm}`,
+    "Nouvelle inscription sur Mon PMS",
+    `<table style="border-collapse:collapse;font-size:14px">
+       <tr><td style="padding:4px 12px 4px 0;color:#5d6762">Ferme</td><td><b>${esc(farm)}</b></td></tr>
+       <tr><td style="padding:4px 12px 4px 0;color:#5d6762">E-mail</td><td><a href="mailto:${esc(email)}">${esc(email)}</a></td></tr>
+       <tr><td style="padding:4px 12px 4px 0;color:#5d6762">Date</td><td>${esc(now)}</td></tr>
+       <tr><td style="padding:4px 12px 4px 0;color:#5d6762">Newsletter</td><td>${newsletter ? "oui" : "refusée"}</td></tr>
+       <tr><td style="padding:4px 12px 4px 0;color:#5d6762">Inscrits au total</td><td>${total?.n ?? "?"}</td></tr>
+     </table>
+     ${button(`${site}/admin`, "Voir l'administration")}`,
+    `Nouvelle inscription Mon PMS : ${farm} (${email}), le ${now}. Newsletter : ${newsletter ? "oui" : "refusée"}. Inscrits au total : ${total?.n ?? "?"}.`,
+  ),
+  sendMail(
     email,
     "Bienvenue sur Mon PMS – ECLA Études",
     `Bienvenue, ${esc(farm)}`,
@@ -49,7 +67,8 @@ export async function register(f: FormData) {
      <p style="font-size:13px;color:#5d6762">Astuce : sur votre téléphone, ajoutez l'appli à l'écran d'accueil pour l'ouvrir en un geste.</p>
      ${newsletter ? `<p style="font-size:12px;color:#5d6762">Vous recevrez aussi la newsletter ECLA Études. Vous pouvez la refuser à tout moment depuis votre fiche atelier ou depuis chaque newsletter.</p>` : ""}`,
     `Votre compte Mon PMS est créé. Ouvrez l'appli : ${site}`,
-  );
+  ),
+  ]);
   go("/atelier", { ok: "Compte créé. Complétez votre fiche atelier : elle sert aux étiquettes et au registre." });
 }
 

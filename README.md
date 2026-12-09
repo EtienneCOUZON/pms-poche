@@ -57,13 +57,14 @@ Ouvrir http://localhost:3000. Pour avoir la page Administration en local, lancer
    | `SMTP_USER` | `contact@ecla-etudes.com` |
    | `SMTP_PASS` | le mot de passe de la boîte contact@ecla-etudes.com (à saisir toi-même) |
    | `MAIL_FROM` | `ECLA Études <contact@ecla-etudes.com>` |
+   | `NOTIFY_EMAIL` | facultatif : adresse prévenue à chaque inscription (par défaut `SMTP_USER`, donc contact@ecla-etudes.com) |
    | `APP_URL` | facultatif : l'adresse finale de l'appli (ex. `https://pms.ecla-etudes.com`), utilisée dans les liens des e-mails |
 
 3. Déployer. Au premier visiteur, les tables sont créées dans Turso.
 
 ## E-mails envoyés par l'appli
 
-Depuis contact@ecla-etudes.com (SMTP Infomaniak) : e-mail de bienvenue à l'inscription, et lien « mot de passe oublié »
+Depuis contact@ecla-etudes.com (SMTP Infomaniak) : e-mail de bienvenue à l'inscription, alerte « nouvelle inscription » envoyée à contact@ecla-etudes.com, et lien « mot de passe oublié »
 (valable 1 heure, utilisable une fois). Sans les variables `SMTP_…`, rien n'est envoyé : l'e-mail est seulement écrit dans
 les journaux de Vercel.
 
