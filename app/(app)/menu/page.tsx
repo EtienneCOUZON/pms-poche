@@ -5,7 +5,7 @@ import { logout } from "@/app/actions/compte";
 export default async function Menu() {
   const s = await requireUser();
   const links = [
-    { href: "/atelier", t: "Fiche atelier", d: "Adresse, statut, compte, newsletter" },
+    { href: "/atelier", t: "Fiche atelier", d: "Adresse, statut, compte, conseils par e-mail" },
     { href: "/recettes", t: "Recettes", d: "Ingrédients, allergènes, points à surveiller" },
     { href: "/receptions", t: "Réceptions", d: "Historique et fournisseurs" },
     { href: "/ventes", t: "Ventes", d: "Historique et clients" },

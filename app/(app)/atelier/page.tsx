@@ -59,11 +59,11 @@ export default async function Atelier({ searchParams }: { searchParams: Msg }) {
       </section>
 
       <section className="card">
-        <h2>Newsletter</h2>
+        <h2>Conseils par e-mail</h2>
         <form action={saveNewsletter}>
           <label className="check" style={{ marginTop: 0 }}>
             <input type="checkbox" name="newsletter" defaultChecked={!!u.newsletter} />
-            <span>Recevoir la newsletter ECLA Études (PMS, réglementation, transformation à la ferme)</span>
+            <span>Recevoir nos conseils : normes, contrôles DDPP, astuces PMS (un e-mail de temps en temps)</span>
           </label>
           {u.newsletter_at && <p className="hint">Choix enregistré le {fr(u.newsletter_at)}.</p>}
           <button className="btn ghost" type="submit">Enregistrer mon choix</button>

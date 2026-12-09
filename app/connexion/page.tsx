@@ -58,8 +58,8 @@ export default async function Connexion({ searchParams }: { searchParams: Promis
           <label className="check" style={{ marginTop: 10 }}>
             <input type="checkbox" name="newsletter" defaultChecked />
             <span>
-              J&apos;accepte de recevoir la newsletter ECLA Études (PMS, réglementation, transformation à la ferme). Désinscription en
-              un clic à tout moment.
+              Recevoir nos conseils par e-mail : normes, contrôles DDPP, astuces PMS. Un e-mail de temps en temps, désinscription en
+              un clic.
             </span>
           </label>
           <button className="btn" type="submit">Créer mon compte gratuit</button>

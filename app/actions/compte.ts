@@ -78,7 +78,7 @@ export async function register(f: FormData) {
      <li>notez vos températures et nettoyages depuis l'écran « Aujourd'hui ».</li></ol>
      ${button(site, "Ouvrir Mon PMS")}
      <p style="font-size:13px;color:#5d6762">Astuce : sur votre téléphone, ajoutez l'appli à l'écran d'accueil pour l'ouvrir en un geste.</p>
-     ${newsletter ? `<p style="font-size:12px;color:#5d6762">Vous recevrez aussi la newsletter ECLA Études. Vous pouvez vous désinscrire à tout moment depuis votre fiche atelier ou depuis chaque newsletter.</p>` : ""}`,
+     ${newsletter ? `<p style="font-size:12px;color:#5d6762">Vous recevrez aussi nos conseils par e-mail (normes, contrôles DDPP, astuces PMS). Désinscription à tout moment depuis votre fiche atelier ou depuis chaque e-mail.</p>` : ""}`,
     `Votre compte Mon PMS est créé. Ouvrez l'appli : ${site}`,
   ),
   ]);
@@ -135,7 +135,7 @@ export async function saveNewsletter(f: FormData) {
   const s = await requireUser();
   const on = f.get("newsletter") ? 1 : 0;
   await run("UPDATE users SET newsletter = ?, newsletter_at = ? WHERE id = ?", [on, nowStamp(), s.uid]);
-  go("/atelier", { ok: on ? "Vous recevrez la newsletter." : "Vous ne recevrez plus la newsletter." });
+  go("/atelier", { ok: on ? "Vous recevrez nos conseils par e-mail." : "Vous ne recevrez plus nos conseils par e-mail." });
 }
 
 export async function changePassword(f: FormData) {
