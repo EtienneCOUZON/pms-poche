@@ -181,6 +181,13 @@ const SCHEMA = [
     report_ref TEXT NOT NULL DEFAULT '',
     ${TRACE}
   )`,
+  `CREATE TABLE IF NOT EXISTS password_resets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    used_at TEXT
+  )`,
   `CREATE INDEX IF NOT EXISTS i_batches ON batches(user_id, made_on)`,
   `CREATE INDEX IF NOT EXISTS i_receptions ON receptions(user_id, created_at)`,
   `CREATE INDEX IF NOT EXISTS i_readings ON readings(user_id, created_at)`,

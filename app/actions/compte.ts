@@ -1,6 +1,7 @@
 "use server";
 
 import bcrypt from "bcryptjs";
+import { createHash, randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { one, run } from "@/lib/db";
@@ -8,6 +9,8 @@ import { createSession, destroySession, requireUser } from "@/lib/auth";
 import { nowStamp } from "@/lib/dates";
 import { go, txt } from "@/lib/form";
 import { FILIERES, STATUTS } from "@/lib/ref";
+import { button, esc, sendMail } from "@/lib/mail";
+import { origin } from "@/lib/url";
 
 export async function register(f: FormData) {
   const email = txt(f, "email").toLowerCase();
@@ -33,6 +36,20 @@ export async function register(f: FormData) {
   await run("INSERT INTO cleaning_plan (user_id, zone, frequency, product) VALUES (?, 'Plans de travail et ustensiles', 'jour', '')", [uid]);
   await run("INSERT INTO cleaning_plan (user_id, zone, frequency, product) VALUES (?, 'Sols', 'jour', '')", [uid]);
   await createSession({ uid, farm, email });
+  const site = await origin();
+  await sendMail(
+    email,
+    "Bienvenue sur Mon PMS – ECLA Études",
+    `Bienvenue, ${esc(farm)}`,
+    `<p>Votre compte « Mon PMS » est créé. Pour bien démarrer :</p>
+     <ol><li>complétez votre fiche atelier (adresse, statut sanitaire) ;</li>
+     <li>créez vos recettes et leurs points à surveiller ;</li>
+     <li>notez vos températures et nettoyages depuis l'écran « Aujourd'hui ».</li></ol>
+     ${button(site, "Ouvrir Mon PMS")}
+     <p style="font-size:13px;color:#5d6762">Astuce : sur votre téléphone, ajoutez l'appli à l'écran d'accueil pour l'ouvrir en un geste.</p>
+     ${newsletter ? `<p style="font-size:12px;color:#5d6762">Vous recevrez aussi la newsletter ECLA Études. Vous pouvez la refuser à tout moment depuis votre fiche atelier ou depuis chaque newsletter.</p>` : ""}`,
+    `Votre compte Mon PMS est créé. Ouvrez l'appli : ${site}`,
+  );
   go("/atelier", { ok: "Compte créé. Complétez votre fiche atelier : elle sert aux étiquettes et au registre." });
 }
 
@@ -96,4 +113,47 @@ export async function changePassword(f: FormData) {
   if (next.length < 8) go("/atelier", { erreur: "Le nouveau mot de passe doit faire au moins 8 caractères." });
   await run("UPDATE users SET password_hash = ? WHERE id = ?", [await bcrypt.hash(next, 10), s.uid]);
   go("/atelier", { ok: "Mot de passe modifié." });
+}
+
+/* ---------- Mot de passe oublié ---------- */
+
+const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
+
+export async function requestReset(f: FormData) {
+  const email = txt(f, "email").toLowerCase();
+  const u = await one<{ id: number; farm_name: string }>("SELECT id, farm_name FROM users WHERE email = ?", [email]);
+  if (u) {
+    const token = randomBytes(32).toString("base64url");
+    const expires = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    await run("INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (?, ?, ?)", [u.id, hashToken(token), expires]);
+    const link = `${await origin()}/reinitialiser?token=${token}`;
+    await sendMail(
+      email,
+      "Mon PMS – réinitialiser votre mot de passe",
+      "Réinitialiser votre mot de passe",
+      `<p>Bonjour ${esc(u.farm_name)},</p><p>Vous avez demandé à changer le mot de passe de votre compte Mon PMS. Ce lien est valable 1 heure :</p>
+       ${button(link, "Choisir un nouveau mot de passe")}
+       <p style="font-size:13px;color:#5d6762">Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : votre mot de passe reste inchangé.</p>`,
+      `Pour choisir un nouveau mot de passe (lien valable 1 heure) : ${link}`,
+    );
+  }
+  // Même réponse que le compte existe ou non, pour ne pas révéler les adresses inscrites
+  go("/mot-de-passe-oublie", { ok: "Si un compte existe avec cette adresse, un e-mail vient d'être envoyé. Pensez à regarder dans les indésirables." });
+}
+
+export async function resetPassword(f: FormData) {
+  const token = txt(f, "token");
+  const pass = txt(f, "password");
+  const back = `/reinitialiser?token=${encodeURIComponent(token)}`;
+  if (pass.length < 8) go(back, { erreur: "Le mot de passe doit faire au moins 8 caractères." });
+  const r = await one<{ id: number; user_id: number; expires_at: string; used_at: string | null }>(
+    "SELECT id, user_id, expires_at, used_at FROM password_resets WHERE token_hash = ?",
+    [hashToken(token)],
+  );
+  if (!r || r.used_at || r.expires_at < new Date().toISOString()) {
+    go("/mot-de-passe-oublie", { erreur: "Ce lien n'est plus valable. Demandez-en un nouveau." });
+  }
+  await run("UPDATE users SET password_hash = ? WHERE id = ?", [await bcrypt.hash(pass, 10), r!.user_id]);
+  await run("UPDATE password_resets SET used_at = ? WHERE user_id = ? AND used_at IS NULL", [new Date().toISOString(), r!.user_id]);
+  go("/connexion", { ok: "Mot de passe changé. Vous pouvez vous connecter." });
 }

@@ -12,7 +12,7 @@ sur téléphone, et les montrer à la DDPP le jour d'un contrôle. Design ECLA �
 
 | Écran | Contenu |
 |---|---|
-| Connexion | Création de compte (CGU, newsletter incluse avec case de refus), connexion |
+| Connexion | Création de compte (CGU, newsletter incluse avec case de refus, e-mail de bienvenue), connexion, mot de passe oublié par e-mail |
 | Aujourd'hui | Températures à relever (saisie directe), nettoyages du jour, contrôles visuels « RAS », non-conformités ouvertes, derniers lots |
 | Saisir (+) | Raccourcis vers toutes les saisies |
 | Fiche atelier | Adresse, filières, statut sanitaire (remise directe, dérogation, agréé + n°), responsable PMS, newsletter, mot de passe |
@@ -52,8 +52,20 @@ Ouvrir http://localhost:3000. Pour avoir la page Administration en local, lancer
    | `TURSO_AUTH_TOKEN` | le jeton créé dans Turso (bouton *Create Token* de la base) |
    | `AUTH_SECRET` | une longue phrase au hasard (32 caractères minimum), à garder secrète |
    | `ADMIN_EMAILS` | ton e-mail (plusieurs séparés par des virgules) : donne accès à la page Administration |
+   | `SMTP_HOST` | `mail.infomaniak.com` |
+   | `SMTP_PORT` | `465` |
+   | `SMTP_USER` | `contact@ecla-etudes.com` |
+   | `SMTP_PASS` | le mot de passe de la boîte contact@ecla-etudes.com (à saisir toi-même) |
+   | `MAIL_FROM` | `ECLA Études <contact@ecla-etudes.com>` |
+   | `APP_URL` | facultatif : l'adresse finale de l'appli (ex. `https://pms.ecla-etudes.com`), utilisée dans les liens des e-mails |
 
 3. Déployer. Au premier visiteur, les tables sont créées dans Turso.
+
+## E-mails envoyés par l'appli
+
+Depuis contact@ecla-etudes.com (SMTP Infomaniak) : e-mail de bienvenue à l'inscription, et lien « mot de passe oublié »
+(valable 1 heure, utilisable une fois). Sans les variables `SMTP_…`, rien n'est envoyé : l'e-mail est seulement écrit dans
+les journaux de Vercel.
 
 ## Newsletter
 

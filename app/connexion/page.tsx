@@ -34,7 +34,7 @@ export default async function Connexion({ searchParams }: { searchParams: Promis
           <input id="l-pass" name="password" type="password" autoComplete="current-password" required />
           <button className="btn" type="submit">Se connecter</button>
         </form>
-        <p className="hint">Mot de passe oublié ? Écrivez à contact@ecla-etudes.com : nous le réinitialisons rapidement.</p>
+        <p className="hint"><Link href="/mot-de-passe-oublie">Mot de passe oublié ?</Link></p>
       </section>
 
       <section className="card" id="creer">
