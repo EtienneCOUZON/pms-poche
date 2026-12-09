@@ -1,0 +1,83 @@
+# Mon PMS – ECLA Études (MVP)
+
+Outil gratuit pour les producteurs qui transforment à la ferme : tenir les enregistrements du PMS au quotidien
+sur téléphone, et les montrer à la DDPP le jour d'un contrôle. Design ECLA Études (Instrument Sans, verts #16613f / #0e3d28).
+
+- **Next.js 16** (App Router), hébergé sur **Vercel** (région Francfort, fichier `vercel.json`)
+- **Base de données : Turso** (SQLite en ligne, base `pms-poche` à Francfort). En local, un fichier `local.db` est créé tout seul.
+- Les tables se créent automatiquement au premier lancement : aucune migration à faire.
+- Aucun autre service externe.
+
+## Ce que fait le MVP
+
+| Écran | Contenu |
+|---|---|
+| Connexion | Création de compte (CGU, newsletter incluse avec case de refus), connexion |
+| Aujourd'hui | Températures à relever (saisie directe), nettoyages du jour, contrôles visuels « RAS », non-conformités ouvertes, derniers lots |
+| Saisir (+) | Raccourcis vers toutes les saisies |
+| Fiche atelier | Adresse, filières, statut sanitaire (remise directe, dérogation, agréé + n°), responsable PMS, newsletter, mot de passe |
+| Réceptions | Fournisseur, produit, lot, DLC, T°, contrôle visuel ; non conforme → non-conformité automatique |
+| Recettes | Ingrédients, 14 allergènes, durée de vie DLC/DDM, poids net, lait cru, **points à surveiller** (pH, pasteurisation, cuisson…) avec limites |
+| Fabrication | Recette → valeurs des points à surveiller, matières premières cochées parmi les réceptions ; lot et DLC calculés ; hors limites → non-conformité |
+| Lots | Recherche (lot, produit, lot de matière première, client) ; fiche lot avec traçabilité amont/aval, ventes, tableau de retrait-rappel |
+| Ventes | Client (avec distance, alerte au-delà de 80 km), bon de livraison imprimable avec n° de lot |
+| Relevés | Températures par enceinte, nettoyage selon un plan (jour, semaine, mois) |
+| Non-conformités | Registre, assistant « Faut-il prévenir la DDPP ? » (instruction 2023-14), clôture avec action et devenir du produit |
+| Analyses | Résultats d'autocontrôles ; non conforme → non-conformité |
+| Étiquettes | Planche A4 de 24, mentions obligatoires, allergènes en gras, marque ovale si agréé ; impression bloquée s'il manque une mention |
+| Registre | Tout le PMS sur une période, dans l'ordre de la grille d'inspection, imprimable en PDF |
+| Administration | Liste des comptes, réinitialisation de mot de passe, export CSV des abonnés newsletter |
+
+Règles communes : date, heure et auteur automatiques ; aucune suppression (une saisie s'annule avec un motif et reste visible, barrée).
+
+## Tester sur ton ordinateur
+
+Node.js 20 ou plus récent.
+
+```bash
+npm install
+npm run dev
+```
+
+Ouvrir http://localhost:3000. Pour avoir la page Administration en local, lancer avec `ADMIN_EMAILS=ton@email.fr npm run dev`.
+
+## Mettre en ligne sur Vercel
+
+1. Mettre ce dossier sur GitHub (dépôt privé), puis dans Vercel : *Add New → Project* et choisir le dépôt.
+2. Dans *Settings → Environment Variables*, ajouter :
+
+   | Nom | Valeur |
+   |---|---|
+   | `TURSO_DATABASE_URL` | `libsql://pms-poche-etiennec6938.aws-eu-central-1.turso.io` |
+   | `TURSO_AUTH_TOKEN` | le jeton créé dans Turso (bouton *Create Token* de la base) |
+   | `AUTH_SECRET` | une longue phrase au hasard (32 caractères minimum), à garder secrète |
+   | `ADMIN_EMAILS` | ton e-mail (plusieurs séparés par des virgules) : donne accès à la page Administration |
+
+3. Déployer. Au premier visiteur, les tables sont créées dans Turso.
+
+## Newsletter
+
+Page Administration → « Exporter les abonnés » : fichier CSV à importer dans Infomaniak Newsletter, qui gère les désinscriptions.
+Si quelqu'un se désinscrit dans Infomaniak, il reste à décocher son choix dans l'outil (ou il le fait lui-même dans sa fiche atelier).
+
+## Avant d'ouvrir largement
+
+- Faire relire les CGU et la politique de confidentialité (`app/cgu`, `app/confidentialite`).
+- Tester avec 2 ou 3 producteurs (un en lait, un en viande au minimum).
+
+## Organisation du code
+
+```
+app/
+  actions/        compte.ts (inscription, fiche atelier), saisies.ts (toutes les saisies), admin.ts
+  (app)/          pages connectées + barre d'onglets
+  connexion/ cgu/ confidentialite/   pages publiques
+  etiquette/[id]/ bl/[id]/           pages à imprimer
+  admin/newsletter/route.ts          export CSV
+lib/
+  db.ts           connexion Turso / SQLite et schéma
+  auth.ts         session (cookie signé), administrateurs
+  ref.ts          allergènes, statuts, filières
+  dates.ts form.ts nc.ts today.ts
+components/       onglets, formulaires partagés, encadré DDPP
+```

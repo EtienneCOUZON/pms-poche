@@ -1,0 +1,68 @@
+import { notFound } from "next/navigation";
+import { requireUser } from "@/lib/auth";
+import { one } from "@/lib/db";
+import { fr } from "@/lib/dates";
+import { FATES, SOURCES } from "@/lib/ref";
+import { updateNC } from "@/app/actions/saisies";
+import { Back, Flash, type Msg } from "@/components/ui";
+import DdppBox from "@/components/DdppBox";
+
+type NC = {
+  id: number; source: string; description: string; batch_codes: string; action: string; product_fate: string; ddpp: string;
+  author: string; created_at: string; closed_at: string | null;
+};
+
+export default async function NCDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Msg }) {
+  const s = await requireUser();
+  const { id } = await params;
+  const m = await searchParams;
+  const n = await one<NC>("SELECT * FROM nonconformities WHERE id = ? AND user_id = ?", [Number(id), s.uid]);
+  if (!n) notFound();
+  const closed = !!n.closed_at;
+
+  return (
+    <>
+      <Back href="/non-conformites" label="Non-conformités" />
+      <h1>Non-conformité n° {n.id}</h1>
+      <p className="sub">
+        {SOURCES[n.source] ?? n.source} · ouverte le {fr(n.created_at)}{n.author ? ` par ${n.author}` : ""}
+        {closed ? ` · clôturée le ${fr(n.closed_at)}` : ""}
+      </p>
+      <Flash {...m} />
+
+      <section className="card">
+        <h2>Ce qui s&apos;est passé</h2>
+        <p style={{ margin: 0 }}>{n.description}</p>
+      </section>
+
+      <section className="card">
+        <form action={updateNC}>
+          <input type="hidden" name="id" value={n.id} />
+          <fieldset disabled={closed} style={{ border: 0, padding: 0, margin: 0 }}>
+            <label htmlFor="codes">Lot(s) concerné(s)</label>
+            <input id="codes" name="batch_codes" defaultValue={n.batch_codes} placeholder="ex. FR-261209-01" />
+            <label htmlFor="action">Action corrective (et ce qui évitera que ça recommence)</label>
+            <textarea id="action" name="action" defaultValue={n.action} />
+            <label htmlFor="fate">Devenir du produit</label>
+            <select id="fate" name="product_fate" defaultValue={n.product_fate}>
+              <option value="">Choisir…</option>
+              {Object.entries(FATES).map(([k, v]) => (
+                <option key={k} value={k}>{v}</option>
+              ))}
+            </select>
+            <label htmlFor="ddpp">Signalement à la DDPP</label>
+            <input id="ddpp" name="ddpp" defaultValue={n.ddpp} placeholder="ex. non nécessaire / signalé le 10/12 par formulaire en ligne" />
+            {!closed && (
+              <div className="row">
+                <button className="btn ghost" type="submit" name="close" value="0">Enregistrer</button>
+                <button className="btn" type="submit" name="close" value="1">Clôturer</button>
+              </div>
+            )}
+          </fieldset>
+        </form>
+      </section>
+
+      {!closed && <DdppBox />}
+    </>
+  );
+}
