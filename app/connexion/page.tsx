@@ -44,6 +44,8 @@ export default async function Connexion({ searchParams }: { searchParams: Promis
           <input id="r-farm" name="farm" placeholder="ex. Ferme des Tilleuls" required />
           <label htmlFor="r-email">E-mail</label>
           <input id="r-email" name="email" type="email" autoComplete="email" required />
+          <label htmlFor="r-phone">Téléphone</label>
+          <input id="r-phone" name="phone" type="tel" autoComplete="tel" placeholder="ex. 06 12 34 56 78" required />
           <label htmlFor="r-pass">Mot de passe (8 caractères minimum)</label>
           <input id="r-pass" name="password" type="password" autoComplete="new-password" minLength={8} required />
           <label className="check">
@@ -53,13 +55,12 @@ export default async function Connexion({ searchParams }: { searchParams: Promis
               <Link href="/confidentialite" target="_blank">politique de confidentialité</Link>.
             </span>
           </label>
-          <p className="hint" style={{ marginTop: 12 }}>
-            En créant votre compte, vous recevrez la newsletter ECLA Études (PMS, réglementation, transformation à la ferme). Vous
-            pouvez vous désinscrire à tout moment en un clic.
-          </p>
-          <label className="check" style={{ marginTop: 6 }}>
-            <input type="checkbox" name="no_newsletter" />
-            <span>Je ne souhaite pas recevoir la newsletter</span>
+          <label className="check" style={{ marginTop: 10 }}>
+            <input type="checkbox" name="newsletter" defaultChecked />
+            <span>
+              J&apos;accepte de recevoir la newsletter ECLA Études (PMS, réglementation, transformation à la ferme). Désinscription en
+              un clic à tout moment.
+            </span>
           </label>
           <button className="btn" type="submit">Créer mon compte gratuit</button>
         </form>

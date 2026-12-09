@@ -16,6 +16,7 @@ const SCHEMA = [
     email TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
     farm_name TEXT NOT NULL,
+    phone TEXT NOT NULL DEFAULT '',
     address TEXT NOT NULL DEFAULT '',
     filieres TEXT NOT NULL DEFAULT '',
     statut TEXT NOT NULL DEFAULT 'remise_directe',
@@ -196,6 +197,8 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS i_inputs ON batch_inputs(batch_id)`,
 ];
 
+const MIGRATIONS = [`ALTER TABLE users ADD COLUMN phone TEXT NOT NULL DEFAULT ''`];
+
 export async function getDb(): Promise<Client> {
   if (!client) {
     client = createClient({
@@ -205,7 +208,12 @@ export async function getDb(): Promise<Client> {
   }
   if (!ready) {
     // Crée les tables au premier appel : aucune migration à lancer à la main.
-    ready = client.batch(SCHEMA, "write").then(() => undefined);
+    const c = client;
+    ready = c
+      .batch(SCHEMA, "write")
+      // Colonnes ajoutées après la mise en ligne : ajoutées une fois, l'erreur « colonne déjà présente » est ignorée
+      .then(() => Promise.allSettled(MIGRATIONS.map((sql) => c.execute(sql))))
+      .then(() => undefined);
     ready.catch(() => {
       ready = null;
     });

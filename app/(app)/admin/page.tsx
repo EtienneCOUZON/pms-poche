@@ -4,13 +4,13 @@ import { fr } from "@/lib/dates";
 import { adminResetPassword } from "@/app/actions/admin";
 import { Flash, type Msg } from "@/components/ui";
 
-type U = { id: number; email: string; farm_name: string; created_at: string; newsletter: number; batches: number };
+type U = { id: number; email: string; farm_name: string; phone: string; created_at: string; newsletter: number; batches: number };
 
 export default async function Admin({ searchParams }: { searchParams: Msg }) {
   await requireAdmin();
   const m = await searchParams;
   const users = await all<U>(
-    `SELECT u.id, u.email, u.farm_name, u.created_at, u.newsletter, (SELECT COUNT(*) FROM batches b WHERE b.user_id = u.id) AS batches
+    `SELECT u.id, u.email, u.farm_name, u.phone, u.created_at, u.newsletter, (SELECT COUNT(*) FROM batches b WHERE b.user_id = u.id) AS batches
      FROM users u ORDER BY u.id DESC`,
   );
   const subs = users.filter((u) => u.newsletter).length;
@@ -31,7 +31,7 @@ export default async function Admin({ searchParams }: { searchParams: Msg }) {
         <ul className="list">
           {users.map((u) => (
             <li key={u.id} className="block">
-              <b>{u.farm_name}</b> <span className="meta">· {u.email}</span>
+              <b>{u.farm_name}</b> <span className="meta">· {u.email}{u.phone ? <> · <a href={`tel:${u.phone.replace(/\s/g, "")}`}>{u.phone}</a></> : null}</span>
               <div className="meta">Inscrit le {fr(u.created_at)} · {Number(u.batches)} lots · newsletter {u.newsletter ? "oui" : "non"}</div>
               <details style={{ marginTop: 6 }}>
                 <summary style={{ fontSize: 13.5 }}>Réinitialiser le mot de passe</summary>

@@ -33,9 +33,9 @@ export default function CGU() {
 
       <h2>4. Newsletter</h2>
       <p>
-        L&apos;inscription à l&apos;outil inclut l&apos;abonnement à la newsletter d&apos;ECLA Études, qui traite du PMS, de la réglementation
-        sanitaire et des équipements et projets de transformation à la ferme. L&apos;utilisateur peut refuser cet abonnement dès
-        l&apos;inscription en cochant la case prévue, le modifier à tout moment dans sa fiche atelier, et se désinscrire en un clic depuis
+        Lors de l&apos;inscription, l&apos;utilisateur choisit de recevoir ou non la newsletter d&apos;ECLA Études, qui traite du PMS, de la
+        réglementation sanitaire et des équipements et projets de transformation à la ferme : il lui suffit de laisser cochée ou de
+        décocher la case prévue. Il peut modifier ce choix à tout moment dans sa fiche atelier et se désinscrire en un clic depuis
         chaque newsletter. Ce choix n&apos;a aucun effet sur l&apos;accès à l&apos;outil.
       </p>
 

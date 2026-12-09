@@ -14,7 +14,7 @@ export default function Confidentialite() {
 
       <h2>Données collectées</h2>
       <ul>
-        <li>Compte : nom de la ferme, e-mail, mot de passe (enregistré chiffré, illisible pour nous).</li>
+        <li>Compte : nom de la ferme, e-mail, téléphone, mot de passe (enregistré chiffré, illisible pour nous).</li>
         <li>Fiche atelier : adresse, filières, statut sanitaire, numéro d&apos;agrément, responsable du PMS.</li>
         <li>Enregistrements du PMS saisis par l&apos;utilisateur, dont les noms et adresses de ses fournisseurs et clients professionnels.</li>
         <li>Choix concernant la newsletter, avec sa date.</li>
@@ -23,6 +23,7 @@ export default function Confidentialite() {
       <h2>Pourquoi</h2>
       <ul>
         <li>Fournir l&apos;outil (exécution des conditions générales d&apos;utilisation).</li>
+        <li>Vous contacter par e-mail ou par téléphone au sujet de l&apos;outil et des services d&apos;ECLA Études (intérêt légitime, avec droit d&apos;opposition à tout moment, sur simple demande à contact@ecla-etudes.com).</li>
         <li>Envoyer la newsletter d&apos;ECLA Études aux professionnels inscrits, sur des sujets liés à leur métier (intérêt légitime, avec droit d&apos;opposition à tout moment).</li>
       </ul>
 

@@ -12,23 +12,35 @@ import { FILIERES, STATUTS } from "@/lib/ref";
 import { button, esc, sendMail } from "@/lib/mail";
 import { origin } from "@/lib/url";
 
+/** Numéro lisible : 06 12 34 56 78 pour la France, sinon tel quel. Renvoie "" si le numéro ne tient pas debout. */
+function cleanPhone(raw: string) {
+  const d = raw.replace(/[^\d+]/g, "");
+  const digits = d.replace(/\D/g, "");
+  if (digits.length < 9 || digits.length > 15) return "";
+  if (/^0\d{9}$/.test(d)) return d.replace(/(\d{2})(?=\d)/g, "$1 ");
+  if (/^\+33\d{9}$/.test(d)) return ("0" + d.slice(3)).replace(/(\d{2})(?=\d)/g, "$1 ");
+  return d;
+}
+
 export async function register(f: FormData) {
   const email = txt(f, "email").toLowerCase();
   const password = txt(f, "password");
   const farm = txt(f, "farm");
+  const phone = cleanPhone(txt(f, "phone"));
   if (!email.includes("@") || password.length < 8 || !farm) {
     go("/connexion?creer=1", { erreur: "Renseignez la ferme, un e-mail valide et un mot de passe d'au moins 8 caractères." });
   }
+  if (!phone) go("/connexion?creer=1", { erreur: "Indiquez un numéro de téléphone valide (ex. 06 12 34 56 78)." });
   if (!f.get("cgu")) go("/connexion?creer=1", { erreur: "Merci d'accepter les conditions générales d'utilisation." });
   if (await one("SELECT id FROM users WHERE email = ?", [email])) {
     go("/connexion", { erreur: "Un compte existe déjà avec cet e-mail : connectez-vous." });
   }
   const hash = await bcrypt.hash(password, 10);
-  const newsletter = f.get("no_newsletter") ? 0 : 1;
+  const newsletter = f.get("newsletter") ? 1 : 0;
   const now = nowStamp();
   const res = await run(
-    "INSERT INTO users (email, password_hash, farm_name, newsletter, newsletter_at, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-    [email, hash, farm, newsletter, now, now],
+    "INSERT INTO users (email, password_hash, farm_name, phone, newsletter, newsletter_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    [email, hash, farm, phone, newsletter, now, now],
   );
   const uid = Number(res.lastInsertRowid);
   // Pour démarrer tout de suite : une enceinte et deux nettoyages quotidiens
@@ -48,12 +60,13 @@ export async function register(f: FormData) {
     `<table style="border-collapse:collapse;font-size:14px">
        <tr><td style="padding:4px 12px 4px 0;color:#5d6762">Ferme</td><td><b>${esc(farm)}</b></td></tr>
        <tr><td style="padding:4px 12px 4px 0;color:#5d6762">E-mail</td><td><a href="mailto:${esc(email)}">${esc(email)}</a></td></tr>
+       <tr><td style="padding:4px 12px 4px 0;color:#5d6762">Téléphone</td><td><a href="tel:${esc(phone.replace(/\s/g, ""))}"><b>${esc(phone)}</b></a></td></tr>
        <tr><td style="padding:4px 12px 4px 0;color:#5d6762">Date</td><td>${esc(now)}</td></tr>
        <tr><td style="padding:4px 12px 4px 0;color:#5d6762">Newsletter</td><td>${newsletter ? "oui" : "refusée"}</td></tr>
        <tr><td style="padding:4px 12px 4px 0;color:#5d6762">Inscrits au total</td><td>${total?.n ?? "?"}</td></tr>
      </table>
      ${button(`${site}/admin`, "Voir l'administration")}`,
-    `Nouvelle inscription Mon PMS : ${farm} (${email}), le ${now}. Newsletter : ${newsletter ? "oui" : "refusée"}. Inscrits au total : ${total?.n ?? "?"}.`,
+    `Nouvelle inscription Mon PMS : ${farm} (${email}, ${phone}), le ${now}. Newsletter : ${newsletter ? "oui" : "refusée"}. Inscrits au total : ${total?.n ?? "?"}.`,
   ),
   sendMail(
     email,
@@ -65,7 +78,7 @@ export async function register(f: FormData) {
      <li>notez vos températures et nettoyages depuis l'écran « Aujourd'hui ».</li></ol>
      ${button(site, "Ouvrir Mon PMS")}
      <p style="font-size:13px;color:#5d6762">Astuce : sur votre téléphone, ajoutez l'appli à l'écran d'accueil pour l'ouvrir en un geste.</p>
-     ${newsletter ? `<p style="font-size:12px;color:#5d6762">Vous recevrez aussi la newsletter ECLA Études. Vous pouvez la refuser à tout moment depuis votre fiche atelier ou depuis chaque newsletter.</p>` : ""}`,
+     ${newsletter ? `<p style="font-size:12px;color:#5d6762">Vous recevrez aussi la newsletter ECLA Études. Vous pouvez vous désinscrire à tout moment depuis votre fiche atelier ou depuis chaque newsletter.</p>` : ""}`,
     `Votre compte Mon PMS est créé. Ouvrez l'appli : ${site}`,
   ),
   ]);
@@ -101,8 +114,11 @@ export async function saveAtelier(f: FormData) {
     .join(",");
   const agrement = statut === "agree" ? txt(f, "agrement") : "";
   if (statut === "agree" && !agrement) go("/atelier", { erreur: "Indiquez le numéro d'agrément (ex. 46.042.001)." });
-  await run("UPDATE users SET farm_name = ?, address = ?, filieres = ?, statut = ?, agrement = ?, responsable = ? WHERE id = ?", [
+  const phone = cleanPhone(txt(f, "phone"));
+  if (txt(f, "phone") && !phone) go("/atelier", { erreur: "Numéro de téléphone invalide (ex. 06 12 34 56 78)." });
+  await run("UPDATE users SET farm_name = ?, phone = ?, address = ?, filieres = ?, statut = ?, agrement = ?, responsable = ? WHERE id = ?", [
     farm,
+    phone,
     txt(f, "address"),
     filieres,
     statut,

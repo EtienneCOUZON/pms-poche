@@ -6,7 +6,7 @@ import { changePassword, saveAtelier, saveNewsletter } from "@/app/actions/compt
 import { Flash, type Msg } from "@/components/ui";
 
 type U = {
-  email: string; farm_name: string; address: string; filieres: string; statut: string; agrement: string; responsable: string;
+  email: string; farm_name: string; phone: string; address: string; filieres: string; statut: string; agrement: string; responsable: string;
   newsletter: number; newsletter_at: string | null;
 };
 
@@ -26,6 +26,8 @@ export default async function Atelier({ searchParams }: { searchParams: Msg }) {
         <form action={saveAtelier}>
           <label htmlFor="farm">Nom de la ferme ou de l&apos;atelier</label>
           <input id="farm" name="farm" defaultValue={u.farm_name} required />
+          <label htmlFor="phone">Téléphone</label>
+          <input id="phone" name="phone" type="tel" autoComplete="tel" defaultValue={u.phone} placeholder="ex. 06 12 34 56 78" />
           <label htmlFor="address">Adresse (affichée sur les étiquettes)</label>
           <textarea id="address" name="address" defaultValue={u.address} placeholder={"ex. Lieu-dit Les Tilleuls\n46100 Figeac"} />
           <label>Filières</label>
