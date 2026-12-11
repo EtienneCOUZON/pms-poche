@@ -341,3 +341,8 @@ body:has(.install) .wrap { padding-bottom: 240px; }
 .filters .seglist { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }
 .filters .seglist a { text-align: center; padding: 7px 4px; font-size: 13.5px; }
 .legend { display: inline-flex; align-items: center; gap: 4px; }
+/* Bandeau des non-conformités ouvertes */
+.topband.nc { background: var(--red-bg); color: var(--red); border-bottom-color: #f5c6c2; }
+.topband.nc .n { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--red); color: #fff; font-size: 12.5px; font-weight: 800; display: grid; place-items: center; flex-shrink: 0; }
+.topband.nc .t { min-width: 0; display: flex; flex-direction: column; }
+.topband.nc .d { color: #7d2a24; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

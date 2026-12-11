@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { all } from "@/lib/db";
 import { today } from "@/lib/dates";
 import { dailyCheckToday, planToday } from "@/lib/tasks";
 import { AnalysisRow, CheckRow, CleanRow, InstrumentRow, TempRow } from "@/components/Releves";
@@ -20,11 +19,7 @@ export default async function Aujourdhui({ searchParams }: { searchParams: Msg }
   const m = await searchParams;
   const d = today();
 
-  const [plan, check, ncs] = await Promise.all([
-    planToday(s.uid),
-    dailyCheckToday(s.uid),
-    all<{ id: number; description: string }>("SELECT id, description FROM nonconformities WHERE user_id = ? AND closed_at IS NULL ORDER BY id DESC", [s.uid]),
-  ]);
+  const [plan, check] = await Promise.all([planToday(s.uid), dailyCheckToday(s.uid)]);
 
   const tempsTodo = plan.equipments.filter((e) => e.value === null);
   // Les nettoyages « après chaque fabrication » dépendent des lots : ils restent dans le plan de nettoyage, pas dans la liste du jour
@@ -41,14 +36,6 @@ export default async function Aujourdhui({ searchParams }: { searchParams: Msg }
         <p>{left === 0 ? "Tout est fait pour aujourd'hui. Bravo." : `Encore ${left} relevé${left > 1 ? "s" : ""} à faire aujourd'hui.`}</p>
       </section>
       <Flash {...m} />
-
-      {ncs.length > 0 && (
-        <Link href="/non-conformites" className="card" style={{ display: "block", textDecoration: "none", color: "inherit", borderColor: "var(--red)" }}>
-          <span className="pill bad">{ncs.length} non-conformité{ncs.length > 1 ? "s" : ""} à clôturer</span>
-          <div style={{ marginTop: 6 }}><b>{ncs[0].description}</b></div>
-          <div className="meta">Renseignez la cause et le devenir des produits, puis clôturez.</div>
-        </Link>
-      )}
 
       <section className="card">
         <h2>Relevés du jour à faire</h2>

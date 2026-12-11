@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import Tabs from "@/components/Tabs";
 import AtelierBanner from "@/components/AtelierBanner";
+import NcBanner from "@/components/NcBanner";
+import { one } from "@/lib/db";
 import OfflineSync from "@/components/OfflineSync";
 import { requireUser } from "@/lib/auth";
 import { getProfile } from "@/lib/profile";
@@ -9,7 +11,11 @@ import { openNcCount } from "@/lib/tasks";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await requireUser();
-  const [profile, openNC] = await Promise.all([getProfile(s.uid), openNcCount(s.uid)]);
+  const [profile, openNC, lastNC] = await Promise.all([
+    getProfile(s.uid),
+    openNcCount(s.uid),
+    one<{ id: number; description: string }>("SELECT id, description FROM nonconformities WHERE user_id = ? AND closed_at IS NULL ORDER BY id DESC LIMIT 1", [s.uid]),
+  ]);
   // Nouveau compte : les trois questions de démarrage préparent le plan
   if (!profile.onboarded) redirect("/demarrage");
   return (
@@ -27,6 +33,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Link href="/menu" className="top-link" aria-label="Menu et compte">Menu</Link>
         </div>
       </header>
+      <NcBanner count={openNC} first={lastNC ? { id: Number(lastNC.id), description: String(lastNC.description) } : null} />
       {!profile.address && <AtelierBanner />}
       <OfflineSync uid={s.uid} />
       <main className="wrap">{children}</main>
