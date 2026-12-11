@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { all, one } from "@/lib/db";
-import { fr, num, today, weekStart } from "@/lib/dates";
+import { all } from "@/lib/db";
+import { fr, num, today } from "@/lib/dates";
 import { Flash, type Msg } from "@/components/ui";
 import SaleForm from "@/components/SaleForm";
 
@@ -11,7 +11,7 @@ type Client = { id: number; name: string; address: string; distance_km: number |
 export default async function Ventes({ searchParams }: { searchParams: Msg }) {
   const s = await requireUser();
   const m = await searchParams;
-  const [batches, clients, sales, user] = await Promise.all([
+  const [batches, clients, sales] = await Promise.all([
     all<{ id: number; code: string; name: string }>(
       `SELECT b.id, b.code, r.name FROM batches b JOIN recipes r ON r.id = b.recipe_id
        WHERE b.user_id = ? AND b.cancelled_at IS NULL AND b.dlc >= ? ORDER BY b.id DESC LIMIT 60`,
@@ -28,23 +28,13 @@ export default async function Ventes({ searchParams }: { searchParams: Msg }) {
        WHERE sa.user_id = ? ORDER BY sa.sold_on DESC, sa.id DESC LIMIT 60`,
       [s.uid],
     ),
-    one<{ statut: string }>("SELECT statut FROM users WHERE id = ?", [s.uid]),
   ]);
-  const ws = weekStart(today());
-  const weekCount = sales.filter((x) => !x.cancelled_at && x.sold_on >= ws).length;
 
   return (
     <>
       <h1>Ventes et livraisons</h1>
       <p className="sub">Chaque vente relie un lot à un client : c&apos;est votre traçabilité aval.</p>
       <Flash {...m} />
-
-      {user?.statut === "derogation" && (
-        <section className="card warn">
-          <b>Dérogation à l&apos;agrément</b>
-          <div>Livraisons à d&apos;autres commerces : 80 km maximum à vol d&apos;oiseau, et quantités hebdomadaires plafonnées. {weekCount} vente{weekCount > 1 ? "s" : ""} cette semaine.</div>
-        </section>
-      )}
 
       <section className="card">
         <h2>Nouvelle vente</h2>
