@@ -2,7 +2,7 @@ import Link from "next/link";
 import { resetPassword } from "@/app/actions/compte";
 import { Flash } from "@/components/ui";
 
-export const metadata = { title: "Nouveau mot de passe – Mon PMS" };
+export const metadata = { title: "Nouveau mot de passe – Mon PMS (Ecla Études)" };
 
 export default async function Reinitialiser({ searchParams }: { searchParams: Promise<{ token?: string; erreur?: string }> }) {
   const sp = await searchParams;

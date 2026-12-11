@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requestReset } from "@/app/actions/compte";
 import { Flash, type Msg } from "@/components/ui";
 
-export const metadata = { title: "Mot de passe oublié – Mon PMS" };
+export const metadata = { title: "Mot de passe oublié – Mon PMS (Ecla Études)" };
 
 export default async function MotDePasseOublie({ searchParams }: { searchParams: Msg }) {
   const m = await searchParams;

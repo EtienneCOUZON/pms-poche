@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export const metadata = { title: "Politique de confidentialité – Mon PMS" };
+export const metadata = { title: "Politique de confidentialité – Mon PMS (Ecla Études)" };
 
 export default function Confidentialite() {
   return (

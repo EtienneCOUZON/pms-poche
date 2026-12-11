@@ -4,7 +4,7 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Mon PMS – ECLA Études",
+    name: "Mon PMS (Ecla Études)",
     short_name: "Mon PMS",
     description: "Votre PMS dans la poche : relevés, lots, étiquettes et registre.",
     start_url: "/",

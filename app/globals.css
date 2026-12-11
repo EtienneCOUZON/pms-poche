@@ -36,7 +36,7 @@ a { color: var(--g); }
 .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); min-width: 0; }
 .logo .m { width: auto; height: 36px; flex-shrink: 0; object-fit: contain; }
 .logo .t { font-weight: 700; letter-spacing: -.02em; font-size: 17px; line-height: 1.1; }
-.logo .t span { color: var(--g); }
+.logo .t span { color: var(--g); font-weight: 600; font-size: 14px; }
 .logo small { display: block; font-size: 12.5px; font-weight: 500; color: var(--mut); letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 52vw; }
 .top-link { color: var(--mut); font-size: 14px; text-decoration: none; font-weight: 500; }
 
@@ -193,3 +193,12 @@ button, a, .tab, .tile, label { -webkit-tap-highlight-color: transparent; user-s
 input, textarea, select { user-select: text; -webkit-user-select: text; }
 .top { top: env(safe-area-inset-top); }
 @media print { body { padding-top: 0; } }
+
+/* Bandeau d'installation (mode appli) */
+.install { position: fixed; left: 12px; right: 12px; bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 30; max-width: 656px; margin: 0 auto; display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 10px 10px 10px 12px; box-shadow: 0 8px 28px rgba(14,61,40,.18); }
+.install img { border-radius: 10px; flex-shrink: 0; }
+.install .tx { flex: 1; min-width: 0; font-size: 13.5px; color: var(--mut); line-height: 1.35; }
+.install .tx b { display: block; color: var(--ink); font-size: 15px; }
+.install .tx span b { display: inline; font-size: inherit; color: var(--ink); }
+.install .x { background: none; border: 0; font-size: 26px; line-height: 1; color: var(--mut); width: 36px; height: 36px; cursor: pointer; }
+.tab { font-size: 10.5px; white-space: nowrap; letter-spacing: -.01em; }

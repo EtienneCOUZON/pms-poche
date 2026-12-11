@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import PwaSetup from "@/components/PwaSetup";
+import InstallPrompt from "@/components/InstallPrompt";
 
 export const metadata: Metadata = {
-  title: "Mon PMS – ECLA Études",
+  title: "Mon PMS (Ecla Études)",
   description: "Votre PMS dans la poche : fabrications, lots, relevés et étiquettes au même endroit, sur votre téléphone.",
   appleWebApp: { capable: true, title: "Mon PMS", statusBarStyle: "default" },
   icons: {
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="fr">
       <body>
         <PwaSetup />
+        <InstallPrompt />
         {children}
       </body>
     </html>

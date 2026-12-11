@@ -13,13 +13,13 @@ export default async function Connexion({ searchParams }: { searchParams: Promis
         {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo.png" alt="" width={34} height={39} className="m" />
         <span className="t">
-          ECLA <span>Études</span>
+          Mon PMS <span>(Ecla Études)</span>
           <small>Transformation à la ferme</small>
         </span>
       </div>
 
       <section className="panel">
-        <span className="pill">Gratuit · sur votre téléphone</span>
+        <span className="pill">Sur votre téléphone</span>
         <h1 style={{ fontSize: 30 }}>Votre PMS dans la poche, pas dans un classeur.</h1>
         <p>Réceptions, fabrications, lots, relevés, étiquettes et registre de contrôle au même endroit.</p>
       </section>

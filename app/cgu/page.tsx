@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export const metadata = { title: "Conditions générales d'utilisation – Mon PMS" };
+export const metadata = { title: "Conditions générales d'utilisation – Mon PMS (Ecla Études)" };
 
 export default function CGU() {
   return (

@@ -73,7 +73,7 @@ export async function register(f: FormData) {
   ),
   sendMail(
     email,
-    "Bienvenue sur Mon PMS – ECLA Études",
+    "Bienvenue sur Mon PMS (Ecla Études)",
     `Bienvenue, ${esc(farm)}`,
     `<p>Votre compte « Mon PMS » est créé. Pour bien démarrer :</p>
      <ol><li>complétez votre fiche atelier (adresse, statut sanitaire) ;</li>
