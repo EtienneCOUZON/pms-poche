@@ -185,3 +185,11 @@ details[open] > summary::before { content: "– "; }
 .seglist { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin: 0 0 12px; }
 .seglist a { white-space: nowrap; text-decoration: none; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px; padding: 7px 14px; font-size: 14px; font-weight: 600; }
 .seglist a.on { background: var(--g-dark); border-color: var(--g-dark); color: #fff; }
+
+/* Mode appli : pas de zoom, pas de rebond ni de sélection involontaire, zones sûres des téléphones à encoche */
+html { touch-action: manipulation; overscroll-behavior-y: none; }
+body { -webkit-touch-callout: none; padding-top: env(safe-area-inset-top); }
+button, a, .tab, .tile, label { -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+input, textarea, select { user-select: text; -webkit-user-select: text; }
+.top { top: env(safe-area-inset-top); }
+@media print { body { padding-top: 0; } }
