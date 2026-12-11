@@ -124,8 +124,6 @@ export default async function Plan({ searchParams }: { searchParams: Msg }) {
           )}
         </ul>
       </section>
-
-      <p className="foot-note"><Link href="/menu">Compte, déconnexion et mentions légales</Link></p>
     </>
   );
 }

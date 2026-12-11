@@ -346,3 +346,20 @@ body:has(.install) .wrap { padding-bottom: 240px; }
 .topband.nc .n { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--red); color: #fff; font-size: 12.5px; font-weight: 800; display: grid; place-items: center; flex-shrink: 0; }
 .topband.nc .t { min-width: 0; display: flex; flex-direction: column; }
 .topband.nc .d { color: #7d2a24; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Menu hamburger, en plein écran */
+.burger { width: 44px; height: 44px; margin-right: -8px; border: 0; background: none; border-radius: 12px; display: grid; place-content: center; gap: 5px; cursor: pointer; }
+.burger span { display: block; width: 22px; height: 2.2px; border-radius: 2px; background: var(--ink); }
+.burger:hover { background: var(--g-soft); }
+html.menu-open, html.menu-open body { overflow: hidden; }
+.drawer { position: fixed; inset: 0; z-index: 60; background: #f6f8f7; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); animation: drawer-in .18s ease-out; }
+@keyframes drawer-in { from { opacity: 0; transform: translateY(-10px); } }
+.drawer-top { flex-shrink: 0; width: 100%; max-width: 680px; margin: 0 auto; height: 60px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; }
+.drawer-top .t { font-size: 22px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+.drawer-top small { display: block; font-size: 13px; font-weight: 500; color: var(--mut); letter-spacing: 0; }
+.drawer .close { width: 44px; height: 44px; margin-right: -8px; border: 0; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px var(--line); display: grid; place-items: center; cursor: pointer; color: var(--ink); }
+.drawer .close svg { width: 22px; height: 22px; }
+.drawer-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; width: 100%; max-width: 680px; margin: 0 auto; padding: 4px 16px calc(28px + env(safe-area-inset-bottom)); }
+.drawer .appwrap, .drawer .appbtn.on { margin-top: 2px; }
+.switch { text-align: center; margin: 6px 0 0; font-size: 15px; color: var(--mut); }
+.switch a { font-weight: 700; }

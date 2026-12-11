@@ -5,7 +5,9 @@ import AtelierBanner from "@/components/AtelierBanner";
 import NcBanner from "@/components/NcBanner";
 import { one } from "@/lib/db";
 import OfflineSync from "@/components/OfflineSync";
-import { requireUser } from "@/lib/auth";
+import { isAdmin, requireUser } from "@/lib/auth";
+import MenuDrawer from "@/components/MenuDrawer";
+import MenuContent from "@/components/MenuContent";
 import { getProfile } from "@/lib/profile";
 import { openNcCount } from "@/lib/tasks";
 
@@ -30,7 +32,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <small>{s.farm}</small>
             </span>
           </Link>
-          <Link href="/menu" className="top-link" aria-label="Menu et compte">Menu</Link>
+          <MenuDrawer farm={s.farm}>
+            <MenuContent admin={isAdmin(s.email)} />
+          </MenuDrawer>
         </div>
       </header>
       <NcBanner count={openNC} first={lastNC ? { id: Number(lastNC.id), description: String(lastNC.description) } : null} />
