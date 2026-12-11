@@ -36,7 +36,7 @@ export async function register(f: FormData) {
     go("/connexion", { erreur: "Un compte existe déjà avec cet e-mail : connectez-vous." });
   }
   const hash = await bcrypt.hash(password, 10);
-  // Une seule case : l'acceptation des CGU vaut aussi acceptation de la newsletter (désinscription possible dans la fiche atelier)
+  // Une seule case : l'acceptation des CGU vaut aussi acceptation de la newsletter (désinscription par le lien de chaque e-mail)
   const newsletter = 1;
   const now = nowStamp();
   const res = await run(
@@ -81,7 +81,7 @@ export async function register(f: FormData) {
      <li>notez vos températures et nettoyages depuis l'écran « Aujourd'hui ».</li></ol>
      ${button(site, "Ouvrir Mon PMS")}
      <p style="font-size:13px;color:#5d6762">Astuce : sur votre téléphone, ajoutez l'appli à l'écran d'accueil pour l'ouvrir en un geste.</p>
-     ${newsletter ? `<p style="font-size:12px;color:#5d6762">Vous recevrez aussi nos conseils par e-mail (normes, contrôles DDPP, astuces PMS). Désinscription à tout moment depuis votre fiche atelier ou depuis chaque e-mail.</p>` : ""}`,
+     ${newsletter ? `<p style="font-size:12px;color:#5d6762">Vous recevrez aussi nos conseils par e-mail (normes, contrôles DDPP, astuces PMS). Désinscription à tout moment depuis chaque e-mail.</p>` : ""}`,
     `Votre compte Mon PMS est créé. Ouvrez l'appli : ${site}`,
   ),
   ]);

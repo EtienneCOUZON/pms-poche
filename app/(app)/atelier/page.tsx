@@ -1,8 +1,7 @@
 import { requireUser } from "@/lib/auth";
 import { one } from "@/lib/db";
-import { fr } from "@/lib/dates";
 import { FILIERES, STATUTS, ovalMark } from "@/lib/ref";
-import { changePassword, saveAtelier, saveNewsletter } from "@/app/actions/compte";
+import { changePassword, saveAtelier } from "@/app/actions/compte";
 import { Flash, type Msg } from "@/components/ui";
 
 type U = {
@@ -55,18 +54,6 @@ export default async function Atelier({ searchParams }: { searchParams: Msg }) {
           <label htmlFor="responsable">Responsable du PMS (formé à l&apos;hygiène / HACCP)</label>
           <input id="responsable" name="responsable" defaultValue={u.responsable} placeholder="Prénom Nom" />
           <button className="btn" type="submit">Enregistrer</button>
-        </form>
-      </section>
-
-      <section className="card">
-        <h2>Conseils par e-mail</h2>
-        <form action={saveNewsletter}>
-          <label className="check" style={{ marginTop: 0 }}>
-            <input type="checkbox" name="newsletter" defaultChecked={!!u.newsletter} />
-            <span>Recevoir nos conseils : normes, contrôles DDPP, astuces PMS (un e-mail de temps en temps)</span>
-          </label>
-          {u.newsletter_at && <p className="hint">Choix enregistré le {fr(u.newsletter_at)}.</p>}
-          <button className="btn ghost" type="submit">Enregistrer mon choix</button>
         </form>
       </section>
 

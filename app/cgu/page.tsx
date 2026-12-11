@@ -35,7 +35,7 @@ export default function CGU() {
       <p>
         En acceptant les présentes conditions à l&apos;inscription, l&apos;utilisateur accepte aussi de recevoir les conseils par e-mail
         d&apos;ECLA Études (newsletter) : normes et réglementation sanitaire, contrôles DDPP, astuces PMS, équipements et projets de
-        transformation à la ferme. Il peut se désinscrire à tout moment, en un clic depuis chaque e-mail ou dans sa fiche atelier. La
+        transformation à la ferme. Il peut se désinscrire à tout moment, en un clic depuis chaque e-mail ou sur simple demande à contact@ecla-etudes.com. La
         désinscription n&apos;a aucun effet sur l&apos;accès à l&apos;outil.
       </p>
 
