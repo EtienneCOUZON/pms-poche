@@ -8,11 +8,15 @@ import { back, go, isoDate, numOrNull, txt } from "@/lib/form";
 import { openNC } from "@/lib/nc";
 import { ALLERGENS, CANCEL_REASONS, DECISIONS, FATES, FREQUENCES, NC_CATEGORIES } from "@/lib/ref";
 import { ncLevel, setNcBatches } from "@/lib/nc";
+import { recordFromFields, type Result } from "@/lib/releves";
 
 const done = (path: string, ok: string): never => {
   revalidatePath("/", "layout");
   go(path, { ok });
 };
+
+/** Fin d'une saisie de relevé : retour avec le message, ou avec l'erreur à corriger */
+const finish = (path: string, r: Result): never => (r.ok ? done(path, r.msg) : go(path, { erreur: r.erreur }));
 
 /* ---------------- Réceptions ---------------- */
 
@@ -289,36 +293,7 @@ export async function archiveEquipment(f: FormData) {
 
 export async function addReading(f: FormData) {
   const s = await requireUser();
-  const ret = back(f, "/releves");
-  const eq = await one<{ id: number; name: string; min_temp: number; max_temp: number }>(
-    "SELECT id, name, min_temp, max_temp FROM equipment WHERE id = ? AND user_id = ?",
-    [Number(txt(f, "equipment_id")), s.uid],
-  );
-  if (!eq) go(ret, { erreur: "Choisissez l'enceinte." });
-  const value = numOrNull(f, "value");
-  if (value === null) go(ret, { erreur: "Saisissez la température." });
-  const v = value!;
-  const e = eq!;
-  const conform = v >= Number(e.min_temp) && v <= Number(e.max_temp);
-  // Actions rapides (cases à cocher) + précision libre
-  const action = [...f.getAll("acts").map(String), txt(f, "action")].filter(Boolean).join(" · ");
-  if (!conform && !action) {
-    go(ret, { erreur: `${e.name} : ${num(v)} °C est hors limites (${num(e.min_temp)} à ${num(e.max_temp)} °C). Décrivez l'action corrective et le devenir des produits.` });
-  }
-  const author = txt(f, "author");
-  await run("INSERT INTO readings (user_id, equipment_id, value, conform, action, author, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [
-    s.uid,
-    e.id,
-    v,
-    conform ? 1 : 0,
-    action,
-    author,
-    nowStamp(),
-  ]);
-  if (!conform) {
-    await openNC({ uid: s.uid, source: "temperature", description: `${e.name} à ${num(v)} °C (limites ${num(e.min_temp)} à ${num(e.max_temp)} °C).`, action, author, category: "froid", level: 2 });
-  }
-  done(ret, `${e.name} : ${num(v)} °C enregistré${conform ? "." : ", non-conformité ouverte."}`);
+  finish(back(f, "/releves"), await recordFromFields(s.uid, "reading", f));
 }
 
 export async function addCleaningPlan(f: FormData) {
@@ -341,42 +316,12 @@ export async function archiveCleaningPlan(f: FormData) {
 
 export async function addCleaning(f: FormData) {
   const s = await requireUser();
-  const ret = back(f, "/releves");
-  const planId = Number(txt(f, "plan_id")) || null;
-  let zone = txt(f, "zone");
-  if (planId) {
-    const p = await one<{ zone: string }>("SELECT zone FROM cleaning_plan WHERE id = ? AND user_id = ?", [planId, s.uid]);
-    if (p) zone = p.zone;
-  }
-  if (!zone) go(ret, { erreur: "Indiquez la zone nettoyée." });
-  await run("INSERT INTO cleanings (user_id, plan_id, zone, notes, author, created_at) VALUES (?, ?, ?, ?, ?, ?)", [
-    s.uid,
-    planId,
-    zone,
-    txt(f, "notes"),
-    txt(f, "author"),
-    nowStamp(),
-  ]);
-  done(ret, `Nettoyage « ${zone} » enregistré.`);
+  finish(back(f, "/releves"), await recordFromFields(s.uid, "cleaning", f));
 }
 
 export async function addDailyCheck(f: FormData) {
   const s = await requireUser();
-  const ret = back(f, "/");
-  const ok = txt(f, "ok") === "1";
-  const notes = txt(f, "notes");
-  if (!ok && !notes) go(ret, { erreur: "Décrivez ce qui ne va pas." });
-  const author = txt(f, "author");
-  await run("INSERT INTO daily_checks (user_id, day, ok, notes, author, created_at) VALUES (?, ?, ?, ?, ?, ?)", [
-    s.uid,
-    today(),
-    ok ? 1 : 0,
-    notes,
-    author,
-    nowStamp(),
-  ]);
-  if (!ok) await openNC({ uid: s.uid, source: "controle", description: `Contrôle visuel du jour : ${notes}`, author });
-  done(ret, ok ? "Contrôles visuels du jour : RAS." : "Anomalie notée, non-conformité ouverte.");
+  finish(back(f, "/"), await recordFromFields(s.uid, "check", f));
 }
 
 /* ---------------- Non-conformités ---------------- */
@@ -470,5 +415,5 @@ export async function cancelEntry(f: FormData) {
     Number(txt(f, "id")),
     s.uid,
   ]);
-  done(ret, "Saisie annulée. Elle reste visible, barrée, dans l'historique.");
+  done(ret, "Saisie annulée. Elle reste visible, barrée, dans le registre.");
 }

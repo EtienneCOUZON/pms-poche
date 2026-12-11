@@ -1,131 +1,82 @@
+import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { all } from "@/lib/db";
-import { fr, num, today } from "@/lib/dates";
-import { FREQUENCES } from "@/lib/ref";
-import { cleaningPlanToday, equipmentToday } from "@/lib/today";
-import { QUICK_ACTIONS } from "@/lib/ref";
-import { addCleaning, addCleaningPlan, addEquipment, addReading, archiveCleaningPlan, archiveEquipment } from "@/app/actions/saisies";
-import { Author, CancelForm, CancelledNote, Flash, type Msg } from "@/components/ui";
+import { num } from "@/lib/dates";
+import { dailyCheckToday, planToday } from "@/lib/tasks";
+import { addCleaning, addEquipment, archiveEquipment } from "@/app/actions/saisies";
+import { AnalysisRow, CheckRow, CleanRow, InstrumentRow, TempRow } from "@/components/Releves";
+import { Author, Back, Flash, type Msg } from "@/components/ui";
 
-type Reading = { id: number; name: string; value: number; conform: number; action: string; author: string; created_at: string; cancelled_at: string | null; cancel_reason: string | null };
-type Cleaning = { id: number; zone: string; notes: string; author: string; created_at: string; cancelled_at: string | null; cancel_reason: string | null };
-
+/** Renseigner un relevé : tous les relevés possibles, avec une coche verte quand c'est déjà fait aujourd'hui. */
 export default async function Releves({ searchParams }: { searchParams: Msg }) {
   const s = await requireUser();
   const m = await searchParams;
-  const d = today();
-  const [eqs, plan, readings, cleanings] = await Promise.all([
-    equipmentToday(s.uid),
-    cleaningPlanToday(s.uid),
-    all<Reading>(
-      `SELECT r.id, e.name, r.value, r.conform, r.action, r.author, r.created_at, r.cancelled_at, r.cancel_reason
-       FROM readings r JOIN equipment e ON e.id = r.equipment_id WHERE r.user_id = ? AND r.created_at LIKE ? ORDER BY r.id DESC`,
-      [s.uid, `${d}%`],
-    ),
-    all<Cleaning>("SELECT id, zone, notes, author, created_at, cancelled_at, cancel_reason FROM cleanings WHERE user_id = ? AND created_at LIKE ? ORDER BY id DESC", [s.uid, `${d}%`]),
-  ]);
+  const [plan, check] = await Promise.all([planToday(s.uid), dailyCheckToday(s.uid)]);
+  const { equipments: eqs, cleaning, instruments, analyses } = plan;
 
   return (
     <>
-      <h1>Relevés</h1>
-      <p className="sub">Températures et nettoyage. L&apos;heure est enregistrée automatiquement.</p>
+      <Back href="/" label="Mes relevés" />
+      <h1>Renseigner un relevé</h1>
+      <p className="sub">
+        Touchez une ligne pour la remplir. <span className="legend"><span className="dot done" aria-hidden="true" /> déjà fait aujourd&apos;hui</span>
+      </p>
       <Flash {...m} />
 
       <section className="card">
-        <h2>Température</h2>
+        <h2>Températures</h2>
         {eqs.length === 0 ? (
-          <p className="meta">Ajoutez d&apos;abord une enceinte en bas de page.</p>
+          <p className="meta">Aucune enceinte. <a href="#enceintes">Ajoutez votre première enceinte</a>.</p>
         ) : (
-          <form action={addReading}>
-            <label htmlFor="eq">Enceinte</label>
-            <select id="eq" name="equipment_id" required>
-              {eqs.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.name} ({num(e.min_temp)} à {num(e.max_temp)} °C){e.value !== null ? " ✓" : ""}
-                </option>
-              ))}
-            </select>
-            <div className="row">
-              <div>
-                <label htmlFor="value">Température (°C)</label>
-                <input id="value" name="value" inputMode="decimal" placeholder="ex. 3,4" required />
-              </div>
-              <div>
-                <Author />
-              </div>
-            </div>
-            <label>Si hors limites : ce que vous avez fait</label>
-            <div className="chips">
-              {QUICK_ACTIONS.map((q) => (
-                <label key={q}><input type="checkbox" name="acts" value={q} /> {q}</label>
-              ))}
-            </div>
-            <label htmlFor="action">Précision (facultatif)</label>
-            <input id="action" name="action" placeholder="ex. porte mal fermée, refermée, produits contrôlés à 10 h" />
-            <button className="btn" type="submit">Enregistrer le relevé</button>
-          </form>
+          <div className="rl-list">{eqs.map((e) => <TempRow key={e.id} e={e} back="/releves" />)}</div>
         )}
       </section>
 
       <section className="card" id="nettoyage">
         <h2>Nettoyage</h2>
-        <form action={addCleaning}>
-          <label htmlFor="plan">Zone ou matériel</label>
-          <select id="plan" name="plan_id" defaultValue={plan.find((p) => p.due)?.id ?? ""}>
-            <option value="">Autre (préciser ci-dessous)</option>
-            {plan.map((p) => (
-              <option key={p.id} value={p.id}>{p.zone}{p.due ? " – à faire" : ""}</option>
-            ))}
-          </select>
-          <label htmlFor="zone">Autre zone (nettoyage ponctuel : murs, plafonds, reprise après fermeture…)</label>
-          <input id="zone" name="zone" placeholder="facultatif" />
-          <div className="row">
-            <div>
-              <label htmlFor="c-notes">Remarque</label>
-              <input id="c-notes" name="notes" placeholder="facultatif" />
+        <div className="rl-list">
+          {cleaning.map((p) => <CleanRow key={p.id} p={p} back="/releves" />)}
+          <details className="rl none" data-row="c-autre">
+            <summary>
+              <span className="dot none" />
+              <span className="tx"><b>Autre nettoyage</b><span className="meta">Ponctuel : murs, plafonds, reprise après fermeture…</span><span className="q">Noté hors ligne · envoi au retour du réseau</span></span>
+              <svg className="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </summary>
+            <div className="rl-body">
+              <form action={addCleaning} data-offline="cleaning" data-row="c-autre">
+                <input type="hidden" name="back" value="/releves" />
+                <label htmlFor="c-zone">Zone ou matériel</label>
+                <input id="c-zone" name="zone" placeholder="ex. murs de la fromagerie" required />
+                <Author id="c-autre-a" />
+                <button className="btn" type="submit">Nettoyage fait</button>
+              </form>
             </div>
-            <div>
-              <Author id="c-author" />
-            </div>
-          </div>
-          <button className="btn ghost" type="submit">Enregistrer le nettoyage</button>
-        </form>
+          </details>
+        </div>
+        <Link href="/plan/nettoyage" className="hint" style={{ display: "inline-block", marginTop: 10 }}>Modifier le plan de nettoyage →</Link>
       </section>
 
       <section className="card">
-        <h2>Aujourd&apos;hui ({fr(d)})</h2>
-        {readings.length === 0 && cleanings.length === 0 ? (
-          <p className="meta">Rien d&apos;enregistré pour l&apos;instant.</p>
-        ) : (
-          <ul className="list">
-            {readings.map((r) => (
-              <li key={`r${r.id}`} className="block">
-                <div className={r.cancelled_at ? "cancelled" : ""} style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
-                  <span>
-                    <b>{r.name}</b>
-                    <div className="meta">{r.created_at.slice(11)}{r.author ? ` · ${r.author}` : ""}{r.action ? ` · Action : ${r.action}` : ""}</div>
-                  </span>
-                  <span className={r.conform ? "pill" : "pill bad"}>{num(r.value)} °C</span>
-                </div>
-                <CancelledNote at={r.cancelled_at} reason={r.cancel_reason} />
-                {!r.cancelled_at && <CancelForm table="readings" id={r.id} back="/releves" />}
-              </li>
-            ))}
-            {cleanings.map((c) => (
-              <li key={`c${c.id}`} className="block">
-                <div className={c.cancelled_at ? "cancelled" : ""} style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
-                  <span>
-                    <b>Nettoyage : {c.zone}</b>
-                    <div className="meta">{c.created_at.slice(11)}{c.author ? ` · ${c.author}` : ""}{c.notes ? ` · ${c.notes}` : ""}</div>
-                  </span>
-                  <span className="pill">Fait</span>
-                </div>
-                <CancelledNote at={c.cancelled_at} reason={c.cancel_reason} />
-                {!c.cancelled_at && <CancelForm table="cleanings" id={c.id} back="/releves" />}
-              </li>
-            ))}
-          </ul>
-        )}
+        <h2>Contrôles visuels</h2>
+        <div className="rl-list"><CheckRow check={check} back="/releves" /></div>
+      </section>
+
+      {instruments.length > 0 && (
+        <section className="card">
+          <h2>Mesures de contrôle</h2>
+          <div className="rl-list">{instruments.map((i) => <InstrumentRow key={i.id} i={i} />)}</div>
+        </section>
+      )}
+
+      <section className="card">
+        <h2>Analyses</h2>
+        <div className="rl-list">
+          {analyses.map((a) => <AnalysisRow key={a.id} a={a} />)}
+          <Link href="/analyses" className="rl none">
+            <span className="dot none" />
+            <span className="tx"><b>Noter une analyse</b><span className="meta">Prélèvement envoyé ou résultat reçu</span></span>
+            <svg className="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </Link>
+        </div>
       </section>
 
       <details className="card" id="enceintes">
@@ -156,43 +107,6 @@ export default async function Releves({ searchParams }: { searchParams: Msg }) {
           </div>
           <p className="hint">Congélateur ou chambre négative de 10 m³ ou plus : l&apos;enregistrement continu de la température est obligatoire.</p>
           <button className="btn ghost" type="submit">Ajouter l&apos;enceinte</button>
-        </form>
-      </details>
-
-      <details className="card">
-        <summary>Mon plan de nettoyage ({plan.length})</summary>
-        <ul className="list" style={{ marginTop: 10 }}>
-          {plan.map((p) => (
-            <li key={p.id}>
-              <span>
-                {p.zone}
-                <div className="meta">{FREQUENCES[p.frequency] ?? p.frequency}{p.product ? ` · ${p.product}` : ""}{p.last ? ` · dernier : ${fr(p.last)}` : ""}</div>
-              </span>
-              <form action={archiveCleaningPlan}>
-                <input type="hidden" name="id" value={p.id} />
-                <button className="linkbtn" type="submit">Retirer</button>
-              </form>
-            </li>
-          ))}
-        </ul>
-        <form action={addCleaningPlan}>
-          <label htmlFor="p-zone">Zone ou matériel</label>
-          <input id="p-zone" name="zone" placeholder="ex. Cuve de caillage, trancheuse, chambre froide" required />
-          <div className="row">
-            <div>
-              <label htmlFor="p-freq">Fréquence</label>
-              <select id="p-freq" name="frequency" defaultValue="jour">
-                {Object.entries(FREQUENCES).map(([k, v]) => (
-                  <option key={k} value={k}>{v}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="p-prod">Produit, dosage</label>
-              <input id="p-prod" name="product" placeholder="ex. détergent-désinfectant 2 %" />
-            </div>
-          </div>
-          <button className="btn ghost" type="submit">Ajouter au plan</button>
         </form>
       </details>
     </>

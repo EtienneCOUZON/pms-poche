@@ -27,6 +27,15 @@ export function nowStamp(): string {
   return `${p.y}-${p.m}-${p.d} ${p.h}:${p.min}`;
 }
 
+/** Horodatage d'une saisie faite hors ligne (heure du téléphone, en ms). Refusé s'il est dans le futur ou trop ancien : on garde alors l'heure du serveur. */
+export function stampAt(ms: unknown, maxDays = 7): string {
+  const n = Number(ms);
+  const now = Date.now();
+  if (!Number.isFinite(n) || n > now + 5 * 60000 || n < now - maxDays * 86400000) return nowStamp();
+  const p = parts(new Date(n));
+  return `${p.y}-${p.m}-${p.d} ${p.h}:${p.min}`;
+}
+
 /** Ajoute n jours à une date "AAAA-MM-JJ" */
 export function addDays(iso: string, n: number): string {
   const [y, m, d] = iso.split("-").map(Number);

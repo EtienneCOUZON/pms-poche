@@ -49,6 +49,7 @@ erDiagram
 | **`sells_to`** | `particuliers` · `proches` · `gros` (écran Démarrage 2) |
 | **`team_size`** | `petite` (1-2) · `moyenne` (3-5) · `grande` (6+) |
 | **`volume`** | `petit` · `moyen` · `grand` (lait par semaine) |
+| **`flex`**, **`limits_ok`** | Flexibilité retenue au démarrage ; limites de la dérogation respectées (1/0) |
 
 Le **profil** (« Petit atelier fromager en remise directe ») n'est pas stocké : il se calcule (`lib/profile.ts`) à partir de `filieres`, `statut`, `team_size`. Statut proposé : `particuliers` → remise directe, `proches` → dérogation, `gros` → agréé.
 
@@ -58,7 +59,8 @@ Le **profil** (« Petit atelier fromager en remise directe ») n'est pas stocké
 | `equipment` | Enceintes, `min_temp`, `max_temp` | · |
 | `cleaning_plan` | Tâches : `zone`, `frequency` (`jour`/`semaine`/`mois`/`utilisation`/**`fabrication`**), `product` | **`method`**, **`assignee`** |
 | **`instruments`** | Thermomètres, pH-mètre : `kind`, `tolerance`, `frequency`, `equipment_id` (thermomètre d'une enceinte), `status` (`ok`/`a_regler`) | nouvelle |
-| **`analysis_plan`** | « Analyse mensuelle » : `label`, `target_kind`, `germs`, `per_month`, `lab` | nouvelle |
+| **`analysis_plan`** | « Analyse mensuelle » : `label`, `target_kind`, `germs`, `per_month`, `lab`, **`every_months`** (1 = chaque mois, 3 = trimestriel…) | nouvelle |
+| **`setup_steps`** | Étapes de mise en place du PMS proposées au démarrage : `step_key`, `label`, `hint`, `status` (`todo`/`done`) | nouvelle |
 | **`team_members`** | Prénom + rôle : alimente la liste « Fait par » | nouvelle |
 | `recipes` | Fiche produit : ingrédients, 14 allergènes (`allergens`), DLC/DDM, poids, `raw_milk` | · |
 | `recipe_checks` | Points critiques d'un produit (mini, maxi, unité) | · |
@@ -92,21 +94,27 @@ Le **profil** (« Petit atelier fromager en remise directe ») n'est pas stocké
 ### Non-conformités · `nonconformities`
 Existante (`source`, `description`, `batch_codes`, `action`, `product_fate`, `ddpp`, `closed_at`) + v2 :
 **`category`** (Froid, Nettoyage, Nuisibles… 12 familles), **`level`** (1 à 3), **`products_where`** (`chez_moi`/`vendus`), **`danger`** (`non`/`oui`/`doute`), **`prevention`**.
+**`nonconformity_batches`** (`nc_id`, `batch_id`) : lots existants rattachés à une NC (le texte `batch_codes` reste rempli pour l'impression).
 Le **niveau** se calcule (`lib/nc.ts`, instruction DGAL 2023-14) : danger + vendus → **3** (alerte J+1) · danger + chez moi, ou vendus sans danger → **2** (signalement) · sinon **1** (écart rattrapé). Les NC automatiques (température, fabrication, réception, analyse, instrument) portent leur `category` et `source`.
 
-### Technique : `password_resets` (inchangée)
+### Technique
+- `password_resets` (inchangée).
+- **`offline_receipts`** (`client_id`, `user_id`, `created_at`) : identifiants des relevés notés hors ligne déjà reçus, pour qu'un renvoi ne crée jamais de doublon (`/api/hors-ligne`).
+
+### Hors ligne
+Les températures, nettoyages et contrôles visuels se notent sans réseau : le téléphone les garde (`localStorage`, avec l'heure de la saisie) et les envoie à `/api/hors-ligne` au retour de la connexion (`components/OfflineSync.tsx`, logique commune `lib/releves.ts`). Un relevé hors limites noté hors ligne sans action corrective est enregistré avec « action corrective à préciser » et ouvre la non-conformité. Le service worker (`public/sw.js`) garde les pages déjà ouvertes ; elles sont effacées à la déconnexion.
 
 ## D'où vient chaque écran de la maquette
 
 | Écran maquette | Route | Tables lues / écrites |
 |---|---|---|
 | Démarrage 1-2-3 | `/demarrage` | `users` (+ modèles : `equipment`, `cleaning_plan`, `instruments`, `analysis_plan`) |
-| Relevés · accueil | `/` | plan du jour (`lib/tasks.ts`) |
-| Température | `/releves`, saisie directe sur `/` | `equipment`, `readings`, NC auto |
+| Mes relevés (relevés du jour à faire) | `/` | plan du jour (`lib/tasks.ts`) |
+| Renseigner un relevé (tous, coche si fait aujourd'hui) | `/releves` | `equipment`, `readings`, `cleanings`, `daily_checks`, NC auto |
 | Nettoyage / Plan de nettoyage | `/releves#nettoyage`, `/plan/nettoyage` | `cleaning_plan`, `cleanings` |
 | Mesure de contrôle | `/mesures` | `instruments`, `instrument_checks`, NC auto |
 | Analyse (2 temps) | `/analyses` | `analysis_plan`, `samples`, `analyses`, NC auto |
-| Registre · liste / tableaux | `/historique`, `/historique/tableaux` | toutes les tables « relevés » ; motif de suppression |
+| Registre des relevés (tableau filtrable par date) | `/historique`, détail et annulation `/historique/saisie` | `readings`, `cleanings`, `daily_checks`, `instrument_checks`, `analyses` (`lib/registre.ts`) ; motif de suppression |
 | Registre DDPP (PDF) | `/controle` | inchangé |
 | Mes lots | `/lots` | `batches` + stock calculé |
 | Entrée / Fabrication / Sortie | `/entree`, `/fabrication`, `/sortie` | `receptions`, `batches`, `sales`, `stock_moves` |

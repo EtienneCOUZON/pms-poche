@@ -65,3 +65,11 @@ export async function planToday(uid: number): Promise<Today> {
   ]);
   return { equipments, cleaning, instruments, analyses };
 }
+
+/** Dernier contrôle visuel du jour (ou null s'il n'est pas fait) */
+export async function dailyCheckToday(uid: number) {
+  return one<{ ok: number; notes: string; created_at: string }>(
+    "SELECT ok, notes, created_at FROM daily_checks WHERE user_id = ? AND day = ? AND cancelled_at IS NULL ORDER BY id DESC LIMIT 1",
+    [uid, today()],
+  );
+}

@@ -53,6 +53,13 @@ export default async function Plan({ searchParams }: { searchParams: Msg }) {
         <span className="btn small" style={{ marginTop: 10 }}>Éditer le registre en PDF</span>
       </Link>
 
+      <Link href="/historique" className="bigbtn alt">
+        <span className="ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" /></svg>
+        </span>
+        <span className="tx"><b>Registre des relevés</b><small>Tout ce qui a été noté, en tableau</small></span>
+      </Link>
+
       {steps.length > 0 && (
         <section className="card">
           <h2>Mise en place de votre PMS</h2>

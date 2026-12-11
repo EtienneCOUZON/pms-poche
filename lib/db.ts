@@ -277,6 +277,12 @@ const SCHEMA = [
     done_at TEXT,
     UNIQUE (user_id, step_key)
   )`,
+  // Relevés notés hors ligne : identifiant donné par le téléphone, pour ne jamais les enregistrer deux fois
+  `CREATE TABLE IF NOT EXISTS offline_receipts (
+    client_id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL
+  )`,
   `CREATE INDEX IF NOT EXISTS i_moves ON stock_moves(user_id, batch_id)`,
   `CREATE INDEX IF NOT EXISTS i_samples ON samples(user_id, status)`,
 ];
