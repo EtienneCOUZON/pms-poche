@@ -1,4 +1,4 @@
-import { run } from "@/lib/db";
+import { all, run } from "@/lib/db";
 import { nowStamp } from "@/lib/dates";
 
 /** Niveau d'une non-conformité (aide à la décision « Faut-il prévenir la DDPP ? », instruction DGAL 2023-14)
@@ -29,8 +29,9 @@ export async function openNC(o: {
   where?: string;
   danger?: string;
   prevention?: string;
+  batchIds?: number[];
 }) {
-  await run(
+  const res = await run(
     `INSERT INTO nonconformities (user_id, source, description, batch_codes, action, author, created_at, category, level, products_where, danger, prevention)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
@@ -38,4 +39,28 @@ export async function openNC(o: {
       o.category ?? "", o.level ?? 1, o.where ?? "", o.danger ?? "", o.prevention ?? "",
     ],
   );
+  const id = Number(res.lastInsertRowid);
+  // Lots liés : par numéros (NC automatiques, ex. fabrication) ou par identifiants (formulaire)
+  const codes = (o.batchCodes ?? "").split(/[,\s]+/).filter(Boolean);
+  const ids = [...(o.batchIds ?? [])];
+  for (const code of codes) {
+    const b = await all<{ id: number }>("SELECT id FROM batches WHERE user_id = ? AND code = ?", [o.uid, code]);
+    if (b[0]) ids.push(Number(b[0].id));
+  }
+  await setNcBatches(o.uid, id, ids);
+  return id;
+}
+
+/** Remplace les lots liés à une non-conformité (uniquement des lots de l'atelier) et tient à jour le texte « batch_codes » affiché partout */
+export async function setNcBatches(uid: number, ncId: number, batchIds: number[]) {
+  const wanted = [...new Set(batchIds.filter((n) => Number.isInteger(n) && n > 0))];
+  const rows = wanted.length
+    ? await all<{ id: number; code: string }>(
+        `SELECT id, code FROM batches WHERE user_id = ? AND id IN (${wanted.map(() => "?").join(",")}) ORDER BY made_on, id`,
+        [uid, ...wanted],
+      )
+    : [];
+  await run("DELETE FROM nonconformity_batches WHERE nc_id = ? AND user_id = ?", [ncId, uid]);
+  for (const r of rows) await run("INSERT OR IGNORE INTO nonconformity_batches (nc_id, batch_id, user_id) VALUES (?, ?, ?)", [ncId, r.id, uid]);
+  await run("UPDATE nonconformities SET batch_codes = ? WHERE id = ? AND user_id = ?", [rows.map((r) => r.code).join(", "), ncId, uid]);
 }

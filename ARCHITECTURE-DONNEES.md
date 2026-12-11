@@ -5,7 +5,7 @@ Base SQLite (Turso en ligne, `local.db` en local). Schéma dans `lib/db.ts`. Tou
 **Règles communes** (inchangées)
 - Date, heure et auteur automatiques : `created_at` (heure de Paris, texte `AAAA-MM-JJ HH:MM`), `author`.
 - **Jamais de suppression** : une saisie s'annule avec un motif (`cancelled_at`, `cancel_reason`, et en v2 `cancelled_by`). Elle reste visible, barrée, et sort des calculs.
-- Les tables ajoutées en v2 sont créées par `CREATE TABLE IF NOT EXISTS`, les colonnes ajoutées par `ALTER TABLE … ADD COLUMN` (erreur « déjà présente » ignorée) : **aucune migration à lancer, aucun compte existant cassé**. Les comptes existants gardent `onboarded = 1` et `mode = 'complet'` : ils ne voient ni le démarrage ni le mode simplifié.
+- Les tables ajoutées en v2 sont créées par `CREATE TABLE IF NOT EXISTS`, les colonnes ajoutées par `ALTER TABLE … ADD COLUMN` (erreur « déjà présente » ignorée) : **aucune migration à lancer, aucun compte existant cassé**. Les comptes existants gardent `onboarded = 1` : ils ne voient pas le démarrage.
 
 ## Vue d'ensemble
 
@@ -45,12 +45,12 @@ erDiagram
 |---|---|
 | `email`, `password_hash`, `farm_name`, `phone`, `address`, `filieres`, `statut`, `agrement`, `responsable`, `newsletter*` | inchangées |
 | **`onboarded`** | 0 = doit passer le démarrage (nouveaux comptes), 1 = fait (comptes existants) |
-| **`mode`** | `simplifie` ou `complet` : choisit ce qui est affiché |
+| `mode` | **plus utilisée** (ancien mode simplifié / complet, supprimé) : tout est affiché pour tout le monde, la colonne reste pour ne rien détruire |
 | **`sells_to`** | `particuliers` · `proches` · `gros` (écran Démarrage 2) |
 | **`team_size`** | `petite` (1-2) · `moyenne` (3-5) · `grande` (6+) |
 | **`volume`** | `petit` · `moyen` · `grand` (lait par semaine) |
 
-Le **profil** (« Petit atelier fromager en remise directe ») n'est pas stocké : il se calcule (`lib/profile.ts`) à partir de `filieres`, `statut`, `team_size`. Statut proposé : `particuliers` → remise directe, `proches` → dérogation, `gros` → agréé. Mode proposé : simplifié sauf agréé / 6+ personnes / gros volume.
+Le **profil** (« Petit atelier fromager en remise directe ») n'est pas stocké : il se calcule (`lib/profile.ts`) à partir de `filieres`, `statut`, `team_size`. Statut proposé : `particuliers` → remise directe, `proches` → dérogation, `gros` → agréé.
 
 ### Plan (ce qui est prévu) : alimente « Mes relevés »
 | Table | Contenu | Ajouts v2 |
@@ -101,7 +101,7 @@ Le **niveau** se calcule (`lib/nc.ts`, instruction DGAL 2023-14) : danger + vend
 | Écran maquette | Route | Tables lues / écrites |
 |---|---|---|
 | Démarrage 1-2-3 | `/demarrage` | `users` (+ modèles : `equipment`, `cleaning_plan`, `instruments`, `analysis_plan`) |
-| Relevés · accueil (complet / simplifié) | `/` | plan du jour (`lib/tasks.ts`) + `users.mode` |
+| Relevés · accueil | `/` | plan du jour (`lib/tasks.ts`) |
 | Température | `/releves`, saisie directe sur `/` | `equipment`, `readings`, NC auto |
 | Nettoyage / Plan de nettoyage | `/releves#nettoyage`, `/plan/nettoyage` | `cleaning_plan`, `cleanings` |
 | Mesure de contrôle | `/mesures` | `instruments`, `instrument_checks`, NC auto |

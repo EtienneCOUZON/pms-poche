@@ -102,7 +102,7 @@ export default async function Analyses({ searchParams }: { searchParams: Msg }) 
         <ul className="list">
           {due.map((d) => (
             <li key={d.id}>
-              <span><b>{d.label}</b><div className="meta">{d.per_month} par mois · {d.done} fait{d.done > 1 ? "s" : ""} ce mois</div></span>
+              <span><b>{d.label}</b><div className="meta">{Number(d.every_months) > 1 ? `1 tous les ${d.every_months} mois` : `${d.per_month} par mois`} · {d.done} fait{d.done > 1 ? "s" : ""} sur la période</div></span>
               <form action={archiveAnalysisPlan}><input type="hidden" name="id" value={d.id} /><button className="linkbtn" type="submit">Retirer</button></form>
             </li>
           ))}
@@ -114,8 +114,12 @@ export default async function Analyses({ searchParams }: { searchParams: Msg }) 
             <input id="pl" name="label" placeholder="ex. Analyse mensuelle des palets" required />
             <div className="row">
               <div><label htmlFor="pk">Cible</label><select id="pk" name="target_kind" defaultValue="produit"><option value="produit">Produit fini</option><option value="surface">Surface</option></select></div>
-              <div><label htmlFor="pm">Par mois</label><input id="pm" name="per_month" inputMode="numeric" defaultValue="1" /></div>
+              <div><label htmlFor="pm">Par période</label><input id="pm" name="per_month" inputMode="numeric" defaultValue="1" /></div>
             </div>
+            <label htmlFor="pe">Période</label>
+            <select id="pe" name="every_months" defaultValue="1">
+              <option value="1">Chaque mois</option><option value="2">Tous les 2 mois</option><option value="3">Tous les 3 mois</option><option value="6">Tous les 6 mois</option><option value="12">Chaque année</option>
+            </select>
             <label htmlFor="pg">Germes</label>
             <input id="pg" name="germs" placeholder="ex. Listeria, E. coli" />
             <button className="btn" type="submit">Ajouter au plan</button>

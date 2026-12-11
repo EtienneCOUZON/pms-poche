@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { one } from "@/lib/db";
+import { all, one } from "@/lib/db";
 import { FILIERES, STATUTS } from "@/lib/ref";
-import { getProfile, visible } from "@/lib/profile";
-import { setMode } from "@/app/actions/plan";
+import { getProfile } from "@/lib/profile";
 import { Flash, type Msg } from "@/components/ui";
+import { toggleStep } from "@/app/actions/plan";
 
 const count = async (sql: string, uid: number) => Number((await one<{ n: number }>(sql, [uid]))?.n ?? 0);
 
@@ -24,7 +24,12 @@ export default async function Plan({ searchParams }: { searchParams: Msg }) {
     count("SELECT COUNT(*) AS n FROM clients WHERE user_id = ?", s.uid),
     count("SELECT COUNT(*) AS n FROM team_members WHERE user_id = ? AND archived = 0", s.uid),
   ]);
-  const complet = visible(p.mode, "nettoyage");
+
+  const steps = await all<{ id: number; label: string; hint: string; status: string }>(
+    "SELECT id, label, hint, status FROM setup_steps WHERE user_id = ? ORDER BY id",
+    [s.uid],
+  );
+  const stepsLeft = steps.filter((x) => x.status !== "done").length;
 
   const Row = ({ href, t, d, n }: { href: string; t: string; d: string; n?: string | number }) => (
     <li>
@@ -36,7 +41,7 @@ export default async function Plan({ searchParams }: { searchParams: Msg }) {
   return (
     <>
       <section className="panel">
-        <span className="pill">{STATUTS[p.statut]?.split(" (")[0] ?? "Statut à compléter"} · {p.mode === "simplifie" ? "mode simplifié" : "mode complet"}</span>
+        <span className="pill">{STATUTS[p.statut]?.split(" (")[0] ?? "Statut à compléter"}</span>
         <h1>Mon plan</h1>
         <p>Ce que vous avez prévu. Les relevés du jour et les rappels en découlent.</p>
       </section>
@@ -48,13 +53,34 @@ export default async function Plan({ searchParams }: { searchParams: Msg }) {
         <span className="btn small" style={{ marginTop: 10 }}>Éditer le registre en PDF</span>
       </Link>
 
+      {steps.length > 0 && (
+        <section className="card">
+          <h2>Mise en place de votre PMS</h2>
+          <p className="meta" style={{ marginTop: -4 }}>
+            {stepsLeft === 0 ? "Toutes les étapes sont faites." : `${stepsLeft} étape${stepsLeft > 1 ? "s" : ""} à réaliser, sur ${steps.length}.`}
+          </p>
+          <ul className="list">
+            {steps.map((x) => (
+              <li key={x.id} style={x.status === "done" ? { opacity: 0.6 } : undefined}>
+                <span><b style={x.status === "done" ? { textDecoration: "line-through" } : undefined}>{x.label}</b>{x.hint && <div className="meta">{x.hint}</div>}</span>
+                <form action={toggleStep}>
+                  <input type="hidden" name="id" value={x.id} />
+                  <input type="hidden" name="back" value="/plan" />
+                  <button className="linkbtn" type="submit">{x.status === "done" ? "Rouvrir" : "Fait"}</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="card">
         <h2>Hygiène</h2>
         <p className="meta" style={{ marginTop: -4 }}>Ce qui alimente les relevés de tous les jours</p>
         <ul className="list">
           <Row href="/releves#enceintes" t="Enceintes froides" d={`${eq} enceinte${eq > 1 ? "s" : ""} et leurs limites`} n={eq} />
-          {complet && <Row href="/plan/nettoyage" t="Plan de nettoyage" d={`${cl} tâche${cl > 1 ? "s" : ""}, produits et fréquences`} n={cl} />}
-          {complet && <Row href="/mesures" t="Instruments de mesure" d="Thermomètres, pH-mètre et tolérances" n={ins} />}
+          <Row href="/plan/nettoyage" t="Plan de nettoyage" d={`${cl} tâche${cl > 1 ? "s" : ""}, produits et fréquences`} n={cl} />
+          <Row href="/mesures" t="Instruments de mesure" d="Thermomètres, pH-mètre et tolérances" n={ins} />
         </ul>
       </section>
 
@@ -83,18 +109,12 @@ export default async function Plan({ searchParams }: { searchParams: Msg }) {
         <ul className="list">
           <Row href="/atelier" t="Fiche atelier et statut" d="Adresse, statut sanitaire, responsable du PMS" />
           <Row href="/plan/equipe" t="Équipe" d="Les personnes qui saisissent" n={team} />
-          <li className="block">
-            <b>Affichage</b>
-            <div className="meta">
-              {p.mode === "simplifie" ? "Mode simplifié : vous ne voyez que ce qui est obligatoire pour vous." : "Mode complet : tout est affiché."}
-              {p.filieres.length > 0 && ` · ${p.filieres.map((k) => FILIERES[k]).join(", ")}`}
-            </div>
-            <form action={setMode} style={{ marginTop: 8 }}>
-              <input type="hidden" name="mode" value={p.mode === "simplifie" ? "complet" : "simplifie"} />
-              <input type="hidden" name="back" value="/plan" />
-              <button className="btn small ghost" type="submit">{p.mode === "simplifie" ? "Passer en mode complet" : "Passer en mode simplifié"}</button>
-            </form>
-          </li>
+          {p.filieres.length > 0 && (
+            <li className="block">
+              <b>Filières</b>
+              <div className="meta">{p.filieres.map((k) => FILIERES[k]).join(", ")}</div>
+            </li>
+          )}
         </ul>
       </section>
 

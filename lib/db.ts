@@ -259,6 +259,24 @@ const SCHEMA = [
     note TEXT NOT NULL DEFAULT '',
     ${TRACE_BY}
   )`,
+  `CREATE TABLE IF NOT EXISTS nonconformity_batches (
+    nc_id INTEGER NOT NULL,
+    batch_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    PRIMARY KEY (nc_id, batch_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS i_nc_batches ON nonconformity_batches(batch_id)`,
+  // Étapes de mise en place du PMS (proposées au démarrage, cochées au fil du temps)
+  `CREATE TABLE IF NOT EXISTS setup_steps (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    step_key TEXT NOT NULL,
+    label TEXT NOT NULL,
+    hint TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'todo',
+    done_at TEXT,
+    UNIQUE (user_id, step_key)
+  )`,
   `CREATE INDEX IF NOT EXISTS i_moves ON stock_moves(user_id, batch_id)`,
   `CREATE INDEX IF NOT EXISTS i_samples ON samples(user_id, status)`,
 ];
@@ -267,12 +285,16 @@ const SCHEMA = [
 const MIGRATIONS = [
   `ALTER TABLE users ADD COLUMN phone TEXT NOT NULL DEFAULT ''`,
 
-  // Démarrage et mode d'affichage (les comptes existants restent en mode complet, sans onboarding)
+  // Démarrage (les comptes existants n'ont pas à le passer). La colonne `mode` n'est plus utilisée : tout est affiché pour tout le monde
   `ALTER TABLE users ADD COLUMN onboarded INTEGER NOT NULL DEFAULT 1`,
   `ALTER TABLE users ADD COLUMN mode TEXT NOT NULL DEFAULT 'complet'`,
   `ALTER TABLE users ADD COLUMN sells_to TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE users ADD COLUMN team_size TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE users ADD COLUMN volume TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE users ADD COLUMN flex INTEGER NOT NULL DEFAULT 1`,
+  `ALTER TABLE users ADD COLUMN limits_ok INTEGER NOT NULL DEFAULT 1`,
+  // Plan d'analyses : fréquence en mois (1 = chaque mois, 3 = trimestriel…)
+  `ALTER TABLE analysis_plan ADD COLUMN every_months INTEGER NOT NULL DEFAULT 1`,
   // Qui a annulé une saisie
   ...["receptions", "batches", "sales", "readings", "cleanings", "daily_checks", "analyses"].map(
     (t) => `ALTER TABLE ${t} ADD COLUMN cancelled_by TEXT NOT NULL DEFAULT ''`,
@@ -313,6 +335,14 @@ export async function getDb(): Promise<Client> {
       .batch(SCHEMA, "write")
       // Colonnes ajoutées après la mise en ligne : ajoutées une fois, l'erreur « colonne déjà présente » est ignorée
       .then(() => Promise.allSettled(MIGRATIONS.map((sql) => c.execute(sql))))
+      // Anciennes non-conformités : rattache les lots cités dans le texte « batch_codes » (sans doublon, rejouable)
+      .then(() =>
+        c.execute(
+          `INSERT OR IGNORE INTO nonconformity_batches (nc_id, batch_id, user_id)
+           SELECT n.id, b.id, n.user_id FROM nonconformities n JOIN batches b ON b.user_id = n.user_id
+           WHERE n.batch_codes != '' AND instr(n.batch_codes, b.code) > 0`,
+        ).catch(() => undefined),
+      )
       .then(() => undefined);
     ready.catch(() => {
       ready = null;

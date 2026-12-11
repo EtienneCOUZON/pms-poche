@@ -8,7 +8,7 @@ import { openNcCount } from "@/lib/tasks";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await requireUser();
   const [profile, openNC] = await Promise.all([getProfile(s.uid), openNcCount(s.uid)]);
-  // Nouveau compte : les trois questions de démarrage choisissent le mode d'affichage
+  // Nouveau compte : les trois questions de démarrage préparent le plan
   if (!profile.onboarded) redirect("/demarrage");
   return (
     <>

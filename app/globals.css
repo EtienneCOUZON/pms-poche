@@ -202,3 +202,13 @@ input, textarea, select { user-select: text; -webkit-user-select: text; }
 .install .tx span b { display: inline; font-size: inherit; color: var(--ink); }
 .install .x { background: none; border: 0; font-size: 26px; line-height: 1; color: var(--mut); width: 36px; height: 36px; cursor: pointer; }
 .tab { font-size: 10.5px; white-space: nowrap; letter-spacing: -.01em; }
+
+/* Mise en place du PMS (démarrage) */
+.cond { display: none; }
+form:has(input[name="sells_to"][value="proches"]:checked) .cond { display: block; }
+.vrow { border: 1.5px solid var(--line); border-radius: 16px; padding: 12px 14px; margin: 0 0 10px; background: #fff; }
+.vrow .vh { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
+.vrow .vh > input[type="checkbox"] { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--g); margin: 0; }
+.vrow .vh > input:not([type="checkbox"]) { font-weight: 600; }
+.vrow .meta { margin: 6px 0 0; }
+.vrow label { margin-top: 0; }

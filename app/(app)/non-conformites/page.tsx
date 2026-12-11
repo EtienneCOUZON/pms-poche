@@ -7,6 +7,7 @@ import { LEVEL_TEXT } from "@/lib/nc";
 import { addNC } from "@/app/actions/saisies";
 import { Author, Flash, type Msg } from "@/components/ui";
 import DdppBox from "@/components/DdppBox";
+import BatchPicker from "@/components/BatchPicker";
 
 type NC = { id: number; source: string; description: string; batch_codes: string; created_at: string; closed_at: string | null; level: number; category: string };
 
@@ -15,10 +16,6 @@ export default async function NonConformites({ searchParams }: { searchParams: M
   const m = await searchParams;
   const rows = await all<NC>(
     "SELECT id, source, description, batch_codes, created_at, closed_at, level, category FROM nonconformities WHERE user_id = ? ORDER BY closed_at IS NOT NULL, id DESC LIMIT 100",
-    [s.uid],
-  );
-  const lots = await all<{ id: number; code: string; name: string }>(
-    "SELECT b.id, b.code, r.name FROM batches b JOIN recipes r ON r.id = b.recipe_id WHERE b.user_id = ? AND b.cancelled_at IS NULL ORDER BY b.id DESC LIMIT 30",
     [s.uid],
   );
   const open = rows.filter((r) => !r.closed_at);
@@ -61,14 +58,8 @@ export default async function NonConformites({ searchParams }: { searchParams: M
           </div>
           <label htmlFor="desc">Ce qui s&apos;est passé</label>
           <textarea id="desc" name="description" placeholder="ex. DLC fausse sur les faisselles" required />
-          <label htmlFor="codes">Lot(s) concerné(s)</label>
-          {lots.length > 0 && (
-            <select id="batch_list" name="batch_list" defaultValue="" aria-label="Choisir un lot">
-              <option value="">Aucun lot (ou saisie libre ci-dessous)</option>
-              {lots.map((l) => <option key={l.id} value={l.code}>{l.code} · {l.name}</option>)}
-            </select>
-          )}
-          <input id="codes" name="batch_codes" placeholder="ex. FA-261210-01" style={{ marginTop: 8 }} />
+          <label>Lot(s) concerné(s)</label>
+          <BatchPicker />
 
           <label style={{ marginTop: 18 }}>2. Faut-il prévenir la DDPP ?</label>
           <p className="hint" style={{ marginTop: 0 }}>Où sont les produits ?</p>

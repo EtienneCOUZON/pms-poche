@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 
 type BIPEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 
@@ -12,6 +13,7 @@ export default function InstallPrompt() {
   const [event, setEvent] = useState<BIPEvent | null>(null);
   const [ios, setIos] = useState(false);
   const [show, setShow] = useState(false);
+  const pathname = usePathname();
 
   useEffect(() => {
     const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
@@ -53,7 +55,8 @@ export default function InstallPrompt() {
     setShow(false);
   };
 
-  if (!show) return null;
+  // Pas de bandeau pendant la mise en place du PMS ni sur les pages de connexion
+  if (!show || pathname.startsWith("/demarrage") || pathname.startsWith("/connexion")) return null;
   return (
     <aside className="install no-print" role="dialog" aria-label="Installer l'application">
       {/* eslint-disable-next-line @next/next/no-img-element */}

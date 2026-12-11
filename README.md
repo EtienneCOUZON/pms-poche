@@ -11,7 +11,7 @@ sur téléphone, et les montrer à la DDPP le jour d'un contrôle. Design ECLA �
 ## Évolution « maquette v2 »
 
 Le code d'origine est conservé : toutes les anciennes pages (`/releves`, `/receptions`, `/ventes`, `/recettes`, `/controle`…) fonctionnent toujours. La v2 **ajoute** :
-démarrage en 3 étapes et mode simplifié/complet, navigation à 4 onglets (Mes relevés · Non-conformités · Mes lots · Mon plan), « Mon plan » (nettoyage, équipe, instruments, plan d'analyses), mesures de contrôle, analyse en deux temps, Entrée / Sortie, bilan de lot et inventaire, registre liste + tableaux avec motif de suppression, non-conformités à niveau (1 à 3).
+démarrage en 3 étapes, navigation à 4 onglets (Mes relevés · Non-conformités · Mes lots · Mon plan), « Mon plan » (nettoyage, équipe, instruments, plan d'analyses), mesures de contrôle, analyse en deux temps, Entrée / Sortie, bilan de lot et inventaire, registre liste + tableaux avec motif de suppression, non-conformités à niveau (1 à 3).
 Détail des tables, des règles de calcul et des écrans : voir [ARCHITECTURE-DONNEES.md](ARCHITECTURE-DONNEES.md).
 
 ## Ce que fait le MVP
@@ -98,7 +98,7 @@ lib/
   auth.ts         session (cookie signé), administrateurs
   ref.ts          allergènes, statuts, filières
   dates.ts form.ts nc.ts today.ts
-  profile.ts      profil de l'atelier, mode simplifié/complet (v2)
+  profile.ts      profil de l'atelier (v2)
   tasks.ts        « à faire aujourd'hui » calculé depuis le plan (v2)
   stock.ts        stock théorique et bilan de lot (v2)
 components/       onglets, formulaires partagés, encadré DDPP

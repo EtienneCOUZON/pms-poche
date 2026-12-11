@@ -44,8 +44,8 @@ export async function register(f: FormData) {
     [email, hash, farm, phone, newsletter, now, now],
   );
   const uid = Number(res.lastInsertRowid);
-  // Nouveau compte : les trois questions de démarrage (/demarrage) choisissent le mode d'affichage
-  await run("UPDATE users SET onboarded = 0, mode = 'simplifie' WHERE id = ?", [uid]);
+  // Nouveau compte : les trois questions de démarrage (/demarrage) préparent le plan
+  await run("UPDATE users SET onboarded = 0 WHERE id = ?", [uid]);
   // Pour démarrer tout de suite : une enceinte et deux nettoyages quotidiens
   await run("INSERT INTO equipment (user_id, name, min_temp, max_temp) VALUES (?, 'Chambre froide', 0, 4)", [uid]);
   await run("INSERT INTO cleaning_plan (user_id, zone, frequency, product) VALUES (?, 'Plans de travail et ustensiles', 'jour', '')", [uid]);

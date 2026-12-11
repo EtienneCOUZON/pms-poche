@@ -5,7 +5,6 @@ import { all, one } from "@/lib/db";
 import { fr, num } from "@/lib/dates";
 import { CancelForm, CancelledNote, Flash, type Msg } from "@/components/ui";
 import SaleForm from "@/components/SaleForm";
-import { getProfile, visible } from "@/lib/profile";
 import { lotBilan } from "@/lib/stock";
 import { MOVE_KINDS } from "@/lib/ref";
 import { addMove, toggleBlock } from "@/app/actions/plan";
@@ -45,11 +44,12 @@ export default async function LotDetail({ params, searchParams }: { params: Prom
        FROM sales sa JOIN clients c ON c.id = sa.client_id WHERE sa.batch_id = ? AND sa.user_id = ? ORDER BY sa.sold_on DESC, sa.id DESC`,
       [lot.id, s.uid],
     ),
-    all<NC>("SELECT id, description, closed_at, created_at FROM nonconformities WHERE user_id = ? AND batch_codes LIKE ?", [s.uid, `%${lot.code}%`]),
+    all<NC>(`SELECT n.id, n.description, n.closed_at, n.created_at FROM nonconformities n
+       JOIN nonconformity_batches nb ON nb.nc_id = n.id WHERE n.user_id = ? AND nb.batch_id = ? ORDER BY n.id DESC`,
+      [s.uid, lot.id]),
     all<{ id: number; name: string }>("SELECT id, name FROM clients WHERE user_id = ? ORDER BY name", [s.uid]),
   ]);
-  const profile = await getProfile(s.uid);
-  const bilan = visible(profile.mode, "bilan") && lot.qty_made ? await lotBilan(s.uid, lot.id) : null;
+  const bilan = lot.qty_made ? await lotBilan(s.uid, lot.id) : null;
   const active = sales.filter((x) => !x.cancelled_at);
   const here = `/lots/${lot.id}`;
 

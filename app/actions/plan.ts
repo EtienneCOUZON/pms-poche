@@ -6,8 +6,9 @@ import { requireUser } from "@/lib/auth";
 import { nowStamp, today } from "@/lib/dates";
 import { back, go, isoDate, numOrNull, txt } from "@/lib/form";
 import { openNC } from "@/lib/nc";
-import { FILIERES, INSTRUMENT_KINDS, MOVE_KINDS, SELLS_TO, TEAM_SIZES, VOLUMES } from "@/lib/ref";
-import { getProfile, suggestMode, suggestStatut } from "@/lib/profile";
+import { FILIERES, FREQUENCES, INSTRUMENT_KINDS, MOVE_KINDS, SELLS_TO, TEAM_SIZES } from "@/lib/ref";
+import { getProfile } from "@/lib/profile";
+import { defaultsFor, stepsFor, suggestFlex, suggestStatut } from "@/lib/onboarding";
 
 // Actions de l'évolution « maquette v2 » : démarrage, plan, instruments, prélèvements, mouvements de stock.
 // Mêmes règles que saisies.ts : date, heure et auteur automatiques, jamais de suppression (annulation avec motif).
@@ -17,7 +18,7 @@ const done = (path: string, ok: string): never => {
   go(path, { ok });
 };
 
-/* ---------------- Démarrage (3 étapes) ---------------- */
+/* ---------------- Démarrage (4 étapes : produits, activité, étapes, valeurs) ---------------- */
 
 export async function saveFilieres(f: FormData) {
   const s = await requireUser();
@@ -29,69 +30,55 @@ export async function saveFilieres(f: FormData) {
 
 export async function saveActivite(f: FormData) {
   const s = await requireUser();
+  const p = await getProfile(s.uid);
   const sells = txt(f, "sells_to");
   const team = txt(f, "team_size");
-  const volume = txt(f, "volume");
   if (!(sells in SELLS_TO) || !(team in TEAM_SIZES)) go("/demarrage?etape=2", { erreur: "Répondez aux deux premières questions." });
-  const vol = volume in VOLUMES ? volume : "";
+  const limitsOk = txt(f, "limits") !== "non";
+  const flex = f.has("flex") ? txt(f, "flex") !== "non" : suggestFlex(team);
   // Le statut proposé n'écrase pas un statut déjà confirmé dans la fiche atelier (agrément saisi)
   const cur = await one<{ statut: string; agrement: string }>("SELECT statut, agrement FROM users WHERE id = ?", [s.uid]);
-  const statut = cur?.agrement ? cur.statut : suggestStatut(sells);
-  await run("UPDATE users SET sells_to = ?, team_size = ?, volume = ?, statut = ? WHERE id = ?", [sells, team, vol, statut, s.uid]);
+  const statut = cur?.agrement ? cur.statut : suggestStatut(p.filieres, sells, limitsOk);
+  await run("UPDATE users SET sells_to = ?, team_size = ?, statut = ?, flex = ?, limits_ok = ? WHERE id = ?", [sells, team, statut, flex ? 1 : 0, limitsOk ? 1 : 0, s.uid]);
   go("/demarrage?etape=3");
 }
 
-type Template = {
-  equipment: [string, number, number][];
-  cleaning: [string, string, string, string][]; // zone, fréquence, produit, méthode
-  instruments: [string, string, number, string][]; // nom, type, tolérance, fréquence
-  analysis: [string, string, string, number][]; // libellé, cible, germes, par mois
+/** Étape 3 : les étapes recommandées. Cochée = à faire ; décochée = déjà faite ou inutile pour vous. */
+export async function saveEtapes(f: FormData) {
+  const s = await requireUser();
+  const p = await getProfile(s.uid);
+  const wanted = new Set(f.getAll("steps").map(String));
+  for (const st of stepsFor(p.statut, p.flex)) {
+    await run(
+      `INSERT INTO setup_steps (user_id, step_key, label, hint, status, done_at) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (user_id, step_key) DO UPDATE SET label = excluded.label, hint = excluded.hint, status = excluded.status, done_at = excluded.done_at`,
+      [s.uid, st.key, st.label, st.hint ?? "", wanted.has(st.key) ? "todo" : "done", wanted.has(st.key) ? null : nowStamp()],
+    );
+  }
+  go("/demarrage?etape=4");
+}
+
+/** Coche ou décoche une étape de mise en place depuis « Mon plan » */
+export async function toggleStep(f: FormData) {
+  const s = await requireUser();
+  const id = Number(txt(f, "id"));
+  const row = await one<{ status: string }>("SELECT status FROM setup_steps WHERE id = ? AND user_id = ?", [id, s.uid]);
+  if (!row) go("/plan");
+  const next = row?.status === "done" ? "todo" : "done";
+  await run("UPDATE setup_steps SET status = ?, done_at = ? WHERE id = ? AND user_id = ?", [next, next === "done" ? nowStamp() : null, id, s.uid]);
+  done(back(f, "/plan"), next === "done" ? "Étape faite." : "Étape remise à faire.");
+}
+
+const numIn = (f: FormData, k: string, fb: number) => {
+  const v = numOrNull(f, k);
+  return v === null ? fb : v;
 };
 
-const TEMPLATES: Record<string, Template> = {
-  lait: {
-    equipment: [["Chambre froide produits finis", 0, 4], ["Frigo lait de traite", 0, 4]],
-    cleaning: [
-      ["Tables et matériel de moulage", "fabrication", "Détergent-désinfectant", "15 min, rinçage"],
-      ["Sols et siphons", "jour", "Détergent chloré", "Brosse, raclette"],
-      ["Lave-mains et poignées", "jour", "Détergent-désinfectant", "Essuyage"],
-      ["Murs jusqu'à 2 m", "semaine", "Détergent-désinfectant", "Rinçage"],
-      ["Chambre froide : sol et étagères", "semaine", "Détergent-désinfectant", ""],
-      ["Évaporateurs des chambres froides", "mois", "", "Démontage des grilles, nettoyage"],
-    ],
-    instruments: [["pH-mètre", "phmetre", 0.1, "utilisation"]],
-    analysis: [["Analyse mensuelle", "produit", "Listeria, E. coli, staphylocoques", 1]],
-  },
-  viande: {
-    equipment: [["Chambre froide viande", 0, 4], ["Congélateur", -30, -18]],
-    cleaning: [
-      ["Tables de découpe et matériel", "fabrication", "Détergent-désinfectant", "Rinçage"],
-      ["Sols et siphons", "jour", "Détergent chloré", "Brosse, raclette"],
-      ["Lave-mains et poignées", "jour", "Détergent-désinfectant", "Essuyage"],
-      ["Murs jusqu'à 2 m", "semaine", "Détergent-désinfectant", "Rinçage"],
-      ["Chambre froide : sol et étagères", "semaine", "Détergent-désinfectant", ""],
-      ["Plafonds et luminaires", "mois", "Détergent", "Essuyage"],
-    ],
-    instruments: [["Sonde de cuisson", "thermometre", 1, "mois"]],
-    analysis: [["Analyse mensuelle", "produit", "Listeria, Salmonella", 1]],
-  },
-};
-const DEFAULT_TEMPLATE: Template = {
-  equipment: [["Chambre froide", 0, 4]],
-  cleaning: [
-    ["Plans de travail et matériel", "fabrication", "Détergent-désinfectant", "Rinçage"],
-    ["Sols", "jour", "Détergent", ""],
-    ["Lave-mains et poignées", "jour", "Détergent-désinfectant", "Essuyage"],
-    ["Murs et plafonds", "mois", "Détergent", ""],
-  ],
-  instruments: [],
-  analysis: [["Analyse mensuelle", "produit", "", 1]],
-};
-
-/** Crée les modèles de départ selon la filière, sans doublon avec ce qui existe déjà */
-async function seedTemplates(uid: number, filieres: string[]) {
-  const t = TEMPLATES[filieres[0] ?? ""] ?? DEFAULT_TEMPLATE;
-  // Les lignes génériques créées à l'inscription sont remplacées par les modèles, tant qu'aucune saisie ne s'y rapporte
+/** Étape 4 : crée le plan à partir des valeurs validées (repères du secteur, modifiés ou non), sans doublon avec l'existant */
+export async function finishOnboarding(f: FormData) {
+  const s = await requireUser();
+  const uid = s.uid;
+  // Les lignes génériques créées à l'inscription sont remplacées par les valeurs choisies, tant qu'aucune saisie ne s'y rapporte
   await run(
     `UPDATE equipment SET archived = 1 WHERE user_id = ? AND name = 'Chambre froide'
      AND NOT EXISTS (SELECT 1 FROM readings r WHERE r.equipment_id = equipment.id)`,
@@ -102,14 +89,24 @@ async function seedTemplates(uid: number, filieres: string[]) {
      AND NOT EXISTS (SELECT 1 FROM cleanings c WHERE c.plan_id = cleaning_plan.id)`,
     [uid],
   );
-  for (const [name, min, max] of t.equipment) {
+  const count = (k: string) => Math.min(40, Math.max(0, Math.round(numOrNull(f, k) ?? 0)));
+
+  for (let i = 0; i < count("n_eq"); i++) {
+    const name = txt(f, `eq${i}_name`);
+    if (!f.get(`eq${i}_use`) || !name) continue;
+    let min = numIn(f, `eq${i}_min`, 0);
+    let max = numIn(f, `eq${i}_max`, 4);
+    if (min > max) [min, max] = [max, min];
     if (!(await one("SELECT id FROM equipment WHERE user_id = ? AND name = ?", [uid, name]))) {
       await run("INSERT INTO equipment (user_id, name, min_temp, max_temp) VALUES (?, ?, ?, ?)", [uid, name, min, max]);
     }
   }
-  for (const [zone, freq, product, method] of t.cleaning) {
+  for (let i = 0; i < count("n_cl"); i++) {
+    const zone = txt(f, `cl${i}_zone`);
+    if (!f.get(`cl${i}_use`) || !zone) continue;
+    const freq = txt(f, `cl${i}_freq`) in FREQUENCES ? txt(f, `cl${i}_freq`) : "semaine";
     if (!(await one("SELECT id FROM cleaning_plan WHERE user_id = ? AND zone = ?", [uid, zone]))) {
-      await run("INSERT INTO cleaning_plan (user_id, zone, frequency, product, method) VALUES (?, ?, ?, ?, ?)", [uid, zone, freq, product, method]);
+      await run("INSERT INTO cleaning_plan (user_id, zone, frequency, product, method) VALUES (?, ?, ?, ?, ?)", [uid, zone, freq, txt(f, `cl${i}_product`), txt(f, `cl${i}_method`)]);
     }
   }
   // Un thermomètre par enceinte froide, à comparer chaque mois à une sonde de référence
@@ -120,32 +117,28 @@ async function seedTemplates(uid: number, filieres: string[]) {
       await run("INSERT INTO instruments (user_id, name, kind, tolerance, frequency, equipment_id) VALUES (?, ?, 'thermometre', 1, 'mois', ?)", [uid, name, e.id]);
     }
   }
-  for (const [name, kind, tol, freq] of t.instruments) {
+  for (let i = 0; i < count("n_in"); i++) {
+    const name = txt(f, `in${i}_name`);
+    if (!f.get(`in${i}_use`) || !name) continue;
+    const kind = txt(f, `in${i}_kind`) in INSTRUMENT_KINDS ? txt(f, `in${i}_kind`) : "autre";
+    const freq = txt(f, `in${i}_freq`) === "utilisation" ? "utilisation" : "mois";
+    const tol = Math.abs(numIn(f, `in${i}_tol`, 1)) || 1;
     if (!(await one("SELECT id FROM instruments WHERE user_id = ? AND name = ?", [uid, name]))) {
       await run("INSERT INTO instruments (user_id, name, kind, tolerance, frequency) VALUES (?, ?, ?, ?, ?)", [uid, name, kind, tol, freq]);
     }
   }
-  for (const [label, kind, germs, n] of t.analysis) {
+  for (let i = 0; i < count("n_an"); i++) {
+    const label = txt(f, `an${i}_label`);
+    if (!f.get(`an${i}_use`) || !label) continue;
+    const every = [1, 2, 3, 6, 12].includes(Number(txt(f, `an${i}_every`))) ? Number(txt(f, `an${i}_every`)) : 1;
     if (!(await one("SELECT id FROM analysis_plan WHERE user_id = ? AND label = ?", [uid, label]))) {
-      await run("INSERT INTO analysis_plan (user_id, label, target_kind, germs, per_month) VALUES (?, ?, ?, ?, ?)", [uid, label, kind, germs, n]);
+      await run("INSERT INTO analysis_plan (user_id, label, target_kind, germs, per_month, every_months) VALUES (?, ?, ?, ?, 1, ?)", [
+        uid, label, txt(f, `an${i}_kind`) === "surface" ? "surface" : "produit", txt(f, `an${i}_germs`), every,
+      ]);
     }
   }
-}
-
-export async function finishOnboarding(f: FormData) {
-  const s = await requireUser();
-  const p = await getProfile(s.uid);
-  const mode = txt(f, "mode") === "complet" ? "complet" : txt(f, "mode") === "simplifie" ? "simplifie" : suggestMode(p.statut, p.teamSize, p.volume);
-  await seedTemplates(s.uid, p.filieres);
-  await run("UPDATE users SET onboarded = 1, mode = ? WHERE id = ?", [mode, s.uid]);
-  done(txt(f, "next") === "recette" ? "/recettes" : "/", "Votre plan est prêt. Vous pouvez tout ajuster dans « Mon plan ».");
-}
-
-export async function setMode(f: FormData) {
-  const s = await requireUser();
-  const mode = txt(f, "mode") === "complet" ? "complet" : "simplifie";
-  await run("UPDATE users SET mode = ? WHERE id = ?", [mode, s.uid]);
-  done(back(f, "/plan"), mode === "complet" ? "Mode complet activé." : "Mode simplifié activé.");
+  await run("UPDATE users SET onboarded = 1 WHERE id = ?", [uid]);
+  done(txt(f, "next") === "recette" ? "/recettes" : "/", "Votre PMS est mis en place. Vous pouvez tout ajuster dans « Mon plan ».");
 }
 
 /* ---------------- Équipe ---------------- */
@@ -237,8 +230,9 @@ export async function addAnalysisPlan(f: FormData) {
   const label = txt(f, "label");
   if (!label) go("/analyses", { erreur: "Nommez l'analyse prévue." });
   const n = Math.max(1, Math.min(31, Math.round(numOrNull(f, "per_month") ?? 1)));
-  await run("INSERT INTO analysis_plan (user_id, label, target_kind, germs, per_month, lab) VALUES (?, ?, ?, ?, ?, ?)", [
-    s.uid, label, txt(f, "target_kind") === "surface" ? "surface" : "produit", txt(f, "germs"), n, txt(f, "lab"),
+  const every = [1, 2, 3, 6, 12].includes(Number(txt(f, "every_months"))) ? Number(txt(f, "every_months")) : 1;
+  await run("INSERT INTO analysis_plan (user_id, label, target_kind, germs, per_month, lab, every_months) VALUES (?, ?, ?, ?, ?, ?, ?)", [
+    s.uid, label, txt(f, "target_kind") === "surface" ? "surface" : "produit", txt(f, "germs"), n, txt(f, "lab"), every,
   ]);
   done("/analyses", `« ${label} » ajoutée au plan d'analyses.`);
 }

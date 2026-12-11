@@ -19,6 +19,7 @@ export const ALLERGENS: { key: string; label: string; words: string[] }[] = [
 ];
 
 export const STATUTS: Record<string, string> = {
+  vegetal: "Produits végétaux : déclaration simple",
   remise_directe: "Remise directe au consommateur (déclaration CERFA 13984)",
   derogation: "Dérogation à l'agrément (CERFA 13982)",
   agree: "Établissement agréé CE",
@@ -71,9 +72,8 @@ export function ovalMark(agrement: string) {
   return a ? `FR ${a} CE` : "";
 }
 
-/* ---------------- Évolution v2 : démarrage, mode d'affichage, plan, mouvements ---------------- */
+/* ---------------- Évolution v2 : démarrage, plan, mouvements ---------------- */
 
-export const MODES: Record<string, string> = { simplifie: "Mode simplifié", complet: "Mode complet" };
 
 export const SELLS_TO: Record<string, string> = {
   particuliers: "Seulement aux particuliers",
@@ -81,7 +81,6 @@ export const SELLS_TO: Record<string, string> = {
   gros: "À des grossistes, ou loin",
 };
 export const TEAM_SIZES: Record<string, string> = { petite: "1 ou 2", moyenne: "3 à 5", grande: "6 et plus" };
-export const VOLUMES: Record<string, string> = { petit: "Moins de 1 000 L", moyen: "1 000 à 5 000 L", grand: "Plus" };
 
 /** Familles de non-conformités (écran « Signaler un problème ») */
 export const NC_CATEGORIES: Record<string, string> = {

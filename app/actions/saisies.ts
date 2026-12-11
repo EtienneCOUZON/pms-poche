@@ -7,7 +7,7 @@ import { addDays, compact, nowStamp, num, today } from "@/lib/dates";
 import { back, go, isoDate, numOrNull, txt } from "@/lib/form";
 import { openNC } from "@/lib/nc";
 import { ALLERGENS, CANCEL_REASONS, DECISIONS, FATES, FREQUENCES, NC_CATEGORIES } from "@/lib/ref";
-import { ncLevel } from "@/lib/nc";
+import { ncLevel, setNcBatches } from "@/lib/nc";
 
 const done = (path: string, ok: string): never => {
   revalidatePath("/", "layout");
@@ -389,12 +389,12 @@ export async function addNC(f: FormData) {
   const where = ["chez_moi", "vendus"].includes(txt(f, "where")) ? txt(f, "where") : "";
   const danger = ["non", "oui", "doute"].includes(txt(f, "danger")) ? txt(f, "danger") : "";
   const level = ncLevel(where, danger);
-  const batchCodes = [...f.getAll("batch_list").map(String), txt(f, "batch_codes")].filter(Boolean).join(", ");
+  const batchIds = f.getAll("batch_ids").map((x) => Number(x));
   await openNC({
     uid: s.uid,
     source: txt(f, "source") === "reclamation" || category === "reclamation" ? "reclamation" : "manuel",
     description,
-    batchCodes,
+    batchIds,
     action: txt(f, "action"),
     author: txt(f, "author"),
     category,
@@ -418,9 +418,10 @@ export async function updateNC(f: FormData) {
     go(`/non-conformites/${id}`, { erreur: "Pour clôturer, renseignez l'action corrective et le devenir du produit." });
   }
   await run(
-    "UPDATE nonconformities SET batch_codes = ?, action = ?, product_fate = ?, ddpp = ?, closed_at = ? WHERE id = ? AND user_id = ?",
-    [txt(f, "batch_codes"), txt(f, "action"), fate, txt(f, "ddpp"), close ? nowStamp() : null, id, s.uid],
+    "UPDATE nonconformities SET action = ?, product_fate = ?, ddpp = ?, closed_at = ? WHERE id = ? AND user_id = ?",
+    [txt(f, "action"), fate, txt(f, "ddpp"), close ? nowStamp() : null, id, s.uid],
   );
+  await setNcBatches(s.uid, id, f.getAll("batch_ids").map((x) => Number(x)));
   done(`/non-conformites/${id}`, close ? "Non-conformité clôturée." : "Non-conformité mise à jour.");
 }
 

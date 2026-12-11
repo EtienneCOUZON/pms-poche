@@ -3,7 +3,7 @@ import { today } from "@/lib/dates";
 import { cleaningPlanToday, equipmentToday, type Eq, type PlanLine } from "@/lib/today";
 
 export type InstrumentDue = { id: number; name: string; kind: string; tolerance: number; frequency: string; status: string; last: string | null; due: boolean };
-export type AnalysisDue = { id: number; label: string; per_month: number; done: number; left: number };
+export type AnalysisDue = { id: number; label: string; per_month: number; every_months: number; done: number; left: number };
 
 /** Instruments de mesure et leur contrôle : « à faire » selon la fréquence (mois, ou avant chaque utilisation) */
 export async function instrumentsToday(uid: number): Promise<InstrumentDue[]> {
@@ -20,18 +20,22 @@ export async function instrumentsToday(uid: number): Promise<InstrumentDue[]> {
   });
 }
 
-/** Plan d'analyses : prélèvements restant à faire ce mois */
+/** Plan d'analyses : prélèvements restant à faire (ce mois, ou sur la période pour une analyse trimestrielle, annuelle…) */
 export async function analysesDue(uid: number): Promise<AnalysisDue[]> {
-  const month = today().slice(0, 8);
-  const plan = await all<{ id: number; label: string; per_month: number }>(
-    "SELECT id, label, per_month FROM analysis_plan WHERE user_id = ? AND archived = 0 ORDER BY id",
+  const d = today();
+  const plan = await all<{ id: number; label: string; per_month: number; every_months: number }>(
+    "SELECT id, label, per_month, every_months FROM analysis_plan WHERE user_id = ? AND archived = 0 ORDER BY id",
     [uid],
   );
   const out: AnalysisDue[] = [];
   for (const p of plan) {
+    // Fenêtre : le mois en cours, ou les N derniers mois pour une analyse trimestrielle, semestrielle…
+    const every = Math.max(1, Number(p.every_months) || 1);
+    const start = new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - every, 1);
+    const from = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-01`;
     const n = await one<{ n: number }>(
-      "SELECT COUNT(*) AS n FROM samples WHERE user_id = ? AND plan_id = ? AND cancelled_at IS NULL AND sent_on LIKE ?",
-      [uid, p.id, `${month}%`],
+      "SELECT COUNT(*) AS n FROM samples WHERE user_id = ? AND plan_id = ? AND cancelled_at IS NULL AND sent_on >= ?",
+      [uid, p.id, from],
     );
     const done = Number(n?.n ?? 0);
     out.push({ ...p, done, left: Math.max(0, Number(p.per_month) - done) });
