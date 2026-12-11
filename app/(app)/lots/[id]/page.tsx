@@ -5,10 +5,16 @@ import { all, one } from "@/lib/db";
 import { fr, num } from "@/lib/dates";
 import { CancelForm, CancelledNote, Flash, type Msg } from "@/components/ui";
 import SaleForm from "@/components/SaleForm";
+import { getProfile, visible } from "@/lib/profile";
+import { lotBilan } from "@/lib/stock";
+import { MOVE_KINDS } from "@/lib/ref";
+import { addMove, toggleBlock } from "@/app/actions/plan";
+import { Author } from "@/components/ui";
 
 type Lot = {
   id: number; code: string; made_on: string; dlc: string; quantity: string; raw_lots: string; notes: string; author: string;
   created_at: string; cancelled_at: string | null; cancel_reason: string | null; name: string; dlc_type: string;
+  blocked: number; qty_made: number | null; milk_l: number | null; cancelled_by: string;
 };
 type Input = { id: number; product: string; lot: string; supplier: string; created_at: string };
 type Check = { name: string; unit: string; value: number; conform: number; min_val: number | null; max_val: number | null };
@@ -42,16 +48,19 @@ export default async function LotDetail({ params, searchParams }: { params: Prom
     all<NC>("SELECT id, description, closed_at, created_at FROM nonconformities WHERE user_id = ? AND batch_codes LIKE ?", [s.uid, `%${lot.code}%`]),
     all<{ id: number; name: string }>("SELECT id, name FROM clients WHERE user_id = ? ORDER BY name", [s.uid]),
   ]);
+  const profile = await getProfile(s.uid);
+  const bilan = visible(profile.mode, "bilan") && lot.qty_made ? await lotBilan(s.uid, lot.id) : null;
   const active = sales.filter((x) => !x.cancelled_at);
   const here = `/lots/${lot.id}`;
 
   return (
     <>
-      <Link href="/lots" className="back-link">← Tous les lots</Link>
+      <Link href="/lots" className="back-link">← Mes lots</Link>
       <h1 className={lot.cancelled_at ? "cancelled" : ""}>{lot.code}</h1>
       <p className="sub">{lot.name}</p>
       <Flash {...m} />
-      <CancelledNote at={lot.cancelled_at} reason={lot.cancel_reason} />
+      <CancelledNote at={lot.cancelled_at} reason={lot.cancel_reason} by={lot.cancelled_by} />
+      {lot.blocked ? <p className="flash err">Lot bloqué : il n&apos;est plus proposé à la vente.</p> : null}
 
       <section className="card">
         <div className="stats">
@@ -81,6 +90,43 @@ export default async function LotDetail({ params, searchParams }: { params: Prom
         </ul>
         {!lot.cancelled_at && <Link href={`/etiquette/${lot.id}`} className="btn">Imprimer les étiquettes</Link>}
       </section>
+
+      {bilan && (
+        <section className="card">
+          <h2>Bilan du lot</h2>
+          <p className="meta" style={{ marginTop: -4 }}>Chaque mouvement est noté avec son auteur</p>
+          <ul className="list">
+            <li><span>Fabriqués</span><b>{bilan.made}</b></li>
+            {bilan.moves.map((m) => <li key={m.kind}><span>{m.label}</span><b>−{m.qty}</b></li>)}
+            {bilan.pro > 0 && <li><span>Clients professionnels</span><b>−{bilan.pro}</b></li>}
+            <li><span><b>Stock théorique</b></span><b>{bilan.theoretical}</b></li>
+          </ul>
+          {lot.milk_l ? <p className="hint">Rendement : {num(Math.round((Number(lot.milk_l) / bilan.made) * 100) / 100)} L par pièce.</p> : null}
+          {bilan.inventory && (
+            <div className={bilan.gap ? "stat bad" : "stat"} style={{ marginTop: 10 }}>
+              <span>Inventaire du {fr(bilan.inventory.at.slice(0, 10))} : {bilan.inventory.qty}</span>
+              <b>{bilan.gap ? `Écart de ${bilan.gap > 0 ? "+" : ""}${bilan.gap}` : "Aucun écart"}</b>
+            </div>
+          )}
+          {!lot.cancelled_at && (
+            <details style={{ marginTop: 12 }}>
+              <summary>Noter un mouvement</summary>
+              <form action={addMove}>
+                <input type="hidden" name="batch_id" value={lot.id} />
+                <input type="hidden" name="back" value={here} />
+                <label htmlFor="mv-kind">Type</label>
+                <select id="mv-kind" name="kind" defaultValue="casse">
+                  {Object.entries(MOVE_KINDS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                </select>
+                <label htmlFor="mv-qty">Quantité (pour un inventaire : le nombre compté)</label>
+                <input id="mv-qty" name="quantity" inputMode="numeric" required />
+                <Author id="mv-author" />
+                <button className="btn" type="submit">Enregistrer le mouvement</button>
+              </form>
+            </details>
+          )}
+        </section>
+      )}
 
       {ncs.length > 0 && (
         <section className="card">
@@ -148,6 +194,13 @@ export default async function LotDetail({ params, searchParams }: { params: Prom
         )}
       </section>
 
+      {!lot.cancelled_at && (
+        <form action={toggleBlock}>
+          <input type="hidden" name="id" value={lot.id} />
+          <input type="hidden" name="blocked" value={lot.blocked ? "0" : "1"} />
+          <button className={lot.blocked ? "btn ghost" : "btn danger"} type="submit">{lot.blocked ? "Débloquer le lot" : "Bloquer le lot"}</button>
+        </form>
+      )}
       {!lot.cancelled_at && <CancelForm table="batches" id={lot.id} back={here} />}
     </>
   );

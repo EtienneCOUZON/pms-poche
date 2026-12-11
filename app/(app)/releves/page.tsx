@@ -3,6 +3,7 @@ import { all } from "@/lib/db";
 import { fr, num, today } from "@/lib/dates";
 import { FREQUENCES } from "@/lib/ref";
 import { cleaningPlanToday, equipmentToday } from "@/lib/today";
+import { QUICK_ACTIONS } from "@/lib/ref";
 import { addCleaning, addCleaningPlan, addEquipment, addReading, archiveCleaningPlan, archiveEquipment } from "@/app/actions/saisies";
 import { Author, CancelForm, CancelledNote, Flash, type Msg } from "@/components/ui";
 
@@ -53,7 +54,13 @@ export default async function Releves({ searchParams }: { searchParams: Msg }) {
                 <Author />
               </div>
             </div>
-            <label htmlFor="action">Si hors limites : action corrective et devenir des produits</label>
+            <label>Si hors limites : ce que vous avez fait</label>
+            <div className="chips">
+              {QUICK_ACTIONS.map((q) => (
+                <label key={q}><input type="checkbox" name="acts" value={q} /> {q}</label>
+              ))}
+            </div>
+            <label htmlFor="action">Précision (facultatif)</label>
             <input id="action" name="action" placeholder="ex. porte mal fermée, refermée, produits contrôlés à 10 h" />
             <button className="btn" type="submit">Enregistrer le relevé</button>
           </form>
@@ -121,7 +128,7 @@ export default async function Releves({ searchParams }: { searchParams: Msg }) {
         )}
       </section>
 
-      <details className="card">
+      <details className="card" id="enceintes">
         <summary>Mes enceintes ({eqs.length})</summary>
         <ul className="list" style={{ marginTop: 10 }}>
           {eqs.map((e) => (

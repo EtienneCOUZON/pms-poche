@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { one } from "@/lib/db";
 import { fr } from "@/lib/dates";
-import { FATES, SOURCES } from "@/lib/ref";
+import { FATES, NC_CATEGORIES, SOURCES } from "@/lib/ref";
+import { LEVEL_TEXT } from "@/lib/nc";
 import { updateNC } from "@/app/actions/saisies";
 import { Back, Flash, type Msg } from "@/components/ui";
 import DdppBox from "@/components/DdppBox";
@@ -10,6 +11,7 @@ import DdppBox from "@/components/DdppBox";
 type NC = {
   id: number; source: string; description: string; batch_codes: string; action: string; product_fate: string; ddpp: string;
   author: string; created_at: string; closed_at: string | null;
+  category: string; level: number; products_where: string; danger: string; prevention: string;
 };
 
 export default async function NCDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Msg }) {
@@ -25,7 +27,7 @@ export default async function NCDetail({ params, searchParams }: { params: Promi
       <Back href="/non-conformites" label="Non-conformités" />
       <h1>Non-conformité n° {n.id}</h1>
       <p className="sub">
-        {SOURCES[n.source] ?? n.source} · ouverte le {fr(n.created_at)}{n.author ? ` par ${n.author}` : ""}
+        {NC_CATEGORIES[n.category] ?? SOURCES[n.source] ?? n.source} · niveau {n.level} · ouverte le {fr(n.created_at)}{n.author ? ` par ${n.author}` : ""}
         {closed ? ` · clôturée le ${fr(n.closed_at)}` : ""}
       </p>
       <Flash {...m} />
@@ -33,6 +35,12 @@ export default async function NCDetail({ params, searchParams }: { params: Promi
       <section className="card">
         <h2>Ce qui s&apos;est passé</h2>
         <p style={{ margin: 0 }}>{n.description}</p>
+        {n.prevention && <p className="meta">Pour que ça ne recommence pas : {n.prevention}</p>}
+      </section>
+
+      <section className={n.level >= 2 ? "card warn" : "card soft"}>
+        <b>Niveau {n.level}</b>
+        <div>{LEVEL_TEXT[n.level] ?? LEVEL_TEXT[1]}</div>
       </section>
 
       <section className="card">

@@ -8,6 +8,12 @@ sur téléphone, et les montrer à la DDPP le jour d'un contrôle. Design ECLA �
 - Les tables se créent automatiquement au premier lancement : aucune migration à faire.
 - Aucun autre service externe.
 
+## Évolution « maquette v2 »
+
+Le code d'origine est conservé : toutes les anciennes pages (`/releves`, `/receptions`, `/ventes`, `/recettes`, `/controle`…) fonctionnent toujours. La v2 **ajoute** :
+démarrage en 3 étapes et mode simplifié/complet, navigation à 4 onglets (Mes relevés · Non-conformités · Mes lots · Mon plan), « Mon plan » (nettoyage, équipe, instruments, plan d'analyses), mesures de contrôle, analyse en deux temps, Entrée / Sortie, bilan de lot et inventaire, registre liste + tableaux avec motif de suppression, non-conformités à niveau (1 à 3).
+Détail des tables, des règles de calcul et des écrans : voir [ARCHITECTURE-DONNEES.md](ARCHITECTURE-DONNEES.md).
+
 ## Ce que fait le MVP
 
 | Écran | Contenu |
@@ -82,7 +88,7 @@ Si quelqu'un se désinscrit dans Infomaniak, il reste à décocher son choix dan
 
 ```
 app/
-  actions/        compte.ts (inscription, fiche atelier), saisies.ts (toutes les saisies), admin.ts
+  actions/        compte.ts (inscription, fiche atelier), saisies.ts (toutes les saisies), plan.ts (démarrage, plan, instruments, prélèvements, stock, v2), admin.ts
   (app)/          pages connectées + barre d'onglets
   connexion/ cgu/ confidentialite/   pages publiques
   etiquette/[id]/ bl/[id]/           pages à imprimer
@@ -92,5 +98,8 @@ lib/
   auth.ts         session (cookie signé), administrateurs
   ref.ts          allergènes, statuts, filières
   dates.ts form.ts nc.ts today.ts
+  profile.ts      profil de l'atelier, mode simplifié/complet (v2)
+  tasks.ts        « à faire aujourd'hui » calculé depuis le plan (v2)
+  stock.ts        stock théorique et bilan de lot (v2)
 components/       onglets, formulaires partagés, encadré DDPP
 ```

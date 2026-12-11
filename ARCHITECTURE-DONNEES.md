@@ -1,0 +1,117 @@
+# Architecture des données · Mon PMS (maquette v2)
+
+Base SQLite (Turso en ligne, `local.db` en local). Schéma dans `lib/db.ts`. Toutes les tables portent `user_id` : **un compte = un atelier**, aucune donnée partagée entre ateliers.
+
+**Règles communes** (inchangées)
+- Date, heure et auteur automatiques : `created_at` (heure de Paris, texte `AAAA-MM-JJ HH:MM`), `author`.
+- **Jamais de suppression** : une saisie s'annule avec un motif (`cancelled_at`, `cancel_reason`, et en v2 `cancelled_by`). Elle reste visible, barrée, et sort des calculs.
+- Les tables ajoutées en v2 sont créées par `CREATE TABLE IF NOT EXISTS`, les colonnes ajoutées par `ALTER TABLE … ADD COLUMN` (erreur « déjà présente » ignorée) : **aucune migration à lancer, aucun compte existant cassé**. Les comptes existants gardent `onboarded = 1` et `mode = 'complet'` : ils ne voient ni le démarrage ni le mode simplifié.
+
+## Vue d'ensemble
+
+```mermaid
+erDiagram
+  users ||--o{ team_members : "équipe"
+  users ||--o{ equipment : "enceintes"
+  users ||--o{ cleaning_plan : "plan nettoyage"
+  users ||--o{ instruments : "instruments"
+  users ||--o{ analysis_plan : "plan analyses"
+  users ||--o{ recipes : "fiches produits"
+  users ||--o{ suppliers : ""
+  users ||--o{ clients : ""
+  equipment ||--o{ readings : "relevés T°"
+  equipment ||--o| instruments : "thermomètre de"
+  cleaning_plan ||--o{ cleanings : "fait"
+  instruments ||--o{ instrument_checks : "contrôles"
+  analysis_plan ||--o{ samples : "prélèvements"
+  samples ||--o{ analyses : "résultats par germe"
+  recipes ||--o{ recipe_checks : "points critiques"
+  recipes ||--o{ batches : "lots"
+  suppliers ||--o{ receptions : "entrées"
+  receptions ||--o{ batch_inputs : "entre dans"
+  batches ||--o{ batch_inputs : ""
+  batches ||--o{ batch_checks : "valeurs relevées"
+  batches ||--o{ sales : "ventes pro"
+  clients ||--o{ sales : ""
+  batches ||--o{ stock_moves : "casse, don, inventaire…"
+  batches ||--o{ samples : "prélevé sur"
+  nonconformities }o--o{ batches : "batch_codes"
+```
+
+## Tables
+
+### Compte et profil · `users` (existante, colonnes ajoutées)
+| Colonne | Rôle |
+|---|---|
+| `email`, `password_hash`, `farm_name`, `phone`, `address`, `filieres`, `statut`, `agrement`, `responsable`, `newsletter*` | inchangées |
+| **`onboarded`** | 0 = doit passer le démarrage (nouveaux comptes), 1 = fait (comptes existants) |
+| **`mode`** | `simplifie` ou `complet` : choisit ce qui est affiché |
+| **`sells_to`** | `particuliers` · `proches` · `gros` (écran Démarrage 2) |
+| **`team_size`** | `petite` (1-2) · `moyenne` (3-5) · `grande` (6+) |
+| **`volume`** | `petit` · `moyen` · `grand` (lait par semaine) |
+
+Le **profil** (« Petit atelier fromager en remise directe ») n'est pas stocké : il se calcule (`lib/profile.ts`) à partir de `filieres`, `statut`, `team_size`. Statut proposé : `particuliers` → remise directe, `proches` → dérogation, `gros` → agréé. Mode proposé : simplifié sauf agréé / 6+ personnes / gros volume.
+
+### Plan (ce qui est prévu) : alimente « Mes relevés »
+| Table | Contenu | Ajouts v2 |
+|---|---|---|
+| `equipment` | Enceintes, `min_temp`, `max_temp` | · |
+| `cleaning_plan` | Tâches : `zone`, `frequency` (`jour`/`semaine`/`mois`/`utilisation`/**`fabrication`**), `product` | **`method`**, **`assignee`** |
+| **`instruments`** | Thermomètres, pH-mètre : `kind`, `tolerance`, `frequency`, `equipment_id` (thermomètre d'une enceinte), `status` (`ok`/`a_regler`) | nouvelle |
+| **`analysis_plan`** | « Analyse mensuelle » : `label`, `target_kind`, `germs`, `per_month`, `lab` | nouvelle |
+| **`team_members`** | Prénom + rôle : alimente la liste « Fait par » | nouvelle |
+| `recipes` | Fiche produit : ingrédients, 14 allergènes (`allergens`), DLC/DDM, poids, `raw_milk` | · |
+| `recipe_checks` | Points critiques d'un produit (mini, maxi, unité) | · |
+| `suppliers` | Fournisseurs + statut sanitaire | **`kind`** (`interne` = « Lait de la ferme ») |
+| `clients` | Clients pros + `distance_km` (alerte > 80 km) | · |
+
+### Relevés (ce qui est fait) : tous « annulables »
+| Table | Contenu | Ajouts v2 |
+|---|---|---|
+| `readings` | Température : `equipment_id`, `value`, `conform`, `action` | `cancelled_by` ; actions rapides concaténées dans `action` |
+| `cleanings` | Nettoyage fait (`plan_id` ou hors plan) | `cancelled_by` |
+| `daily_checks` | Contrôle visuel du jour (RAS / anomalie) | `cancelled_by` |
+| **`instrument_checks`** | Mesure de contrôle : `reference`, `reading`, `gap`, `ok` (écart ≤ `instruments.tolerance`) | nouvelle |
+| **`samples`** | Prélèvement : `plan_id`, `batch_id`, `target`, `germs`, `lab`, `sent_on`, `status` (`attente` → `rendu`) | nouvelle (étape 1 de l'analyse) |
+| `analyses` | **Un résultat par germe** : `germ`, `conform`, `report_ref` | **`sample_id`** (étape 2 de l'analyse), `cancelled_by` |
+
+### Lots et traçabilité
+| Table | Contenu | Ajouts v2 |
+|---|---|---|
+| `receptions` | **Entrée** : produit, lot fournisseur, DLC, T°, contrôle, décision | **`kind`** : `lait_ferme` · `matiere` (ingrédient) · `emballage` |
+| `batches` | **Lot fabriqué** : code `PA-AAMMJJ-NN`, DLC calculée | **`qty_made`**, **`milk_l`** (rendement), **`blocked`** |
+| `batch_inputs` | Quelles entrées sont dans quel lot (amont) | · |
+| `batch_checks` | Valeurs des points critiques relevées à la fabrication | · |
+| `sales` | **Vente pro** d'un lot à un client (aval, bon de livraison) | **`qty_num`** (quantité chiffrée), `bl_no` |
+| **`stock_moves`** | Sorties hors vente pro : `kind` = `casse` · `declasse` · `boutique` · `salarie` · `don` · `perte` · `analyse` · `inventaire`, `quantity` | nouvelle |
+
+**Stock théorique d'un lot** = `batches.qty_made` − Σ `stock_moves` (hors inventaire) − Σ `sales.qty_num`.
+**Écart d'inventaire** = dernier `stock_moves(kind='inventaire').quantity` − stock théorique. (`lib/stock.ts`)
+**Part vendue aux pros** (plafond 30 % en dérogation) = Σ `sales.qty_num` du mois ÷ Σ `batches.qty_made` du mois.
+
+### Non-conformités · `nonconformities`
+Existante (`source`, `description`, `batch_codes`, `action`, `product_fate`, `ddpp`, `closed_at`) + v2 :
+**`category`** (Froid, Nettoyage, Nuisibles… 12 familles), **`level`** (1 à 3), **`products_where`** (`chez_moi`/`vendus`), **`danger`** (`non`/`oui`/`doute`), **`prevention`**.
+Le **niveau** se calcule (`lib/nc.ts`, instruction DGAL 2023-14) : danger + vendus → **3** (alerte J+1) · danger + chez moi, ou vendus sans danger → **2** (signalement) · sinon **1** (écart rattrapé). Les NC automatiques (température, fabrication, réception, analyse, instrument) portent leur `category` et `source`.
+
+### Technique : `password_resets` (inchangée)
+
+## D'où vient chaque écran de la maquette
+
+| Écran maquette | Route | Tables lues / écrites |
+|---|---|---|
+| Démarrage 1-2-3 | `/demarrage` | `users` (+ modèles : `equipment`, `cleaning_plan`, `instruments`, `analysis_plan`) |
+| Relevés · accueil (complet / simplifié) | `/` | plan du jour (`lib/tasks.ts`) + `users.mode` |
+| Température | `/releves`, saisie directe sur `/` | `equipment`, `readings`, NC auto |
+| Nettoyage / Plan de nettoyage | `/releves#nettoyage`, `/plan/nettoyage` | `cleaning_plan`, `cleanings` |
+| Mesure de contrôle | `/mesures` | `instruments`, `instrument_checks`, NC auto |
+| Analyse (2 temps) | `/analyses` | `analysis_plan`, `samples`, `analyses`, NC auto |
+| Registre · liste / tableaux | `/historique`, `/historique/tableaux` | toutes les tables « relevés » ; motif de suppression |
+| Registre DDPP (PDF) | `/controle` | inchangé |
+| Mes lots | `/lots` | `batches` + stock calculé |
+| Entrée / Fabrication / Sortie | `/entree`, `/fabrication`, `/sortie` | `receptions`, `batches`, `sales`, `stock_moves` |
+| Fiche lot (bilan) | `/lots/[id]` | `batches`, `stock_moves`, `sales`, `batch_inputs`, `batch_checks` |
+| Étiquettes / Planche A4 | `/etiquettes`, `/etiquette/[id]` | inchangé |
+| Mon plan, Équipe | `/plan`, `/plan/equipe` | comptages + `team_members` |
+| Fiche produit | `/recettes` | inchangé |
+| Non-conformités / Signaler | `/non-conformites` | `nonconformities` |

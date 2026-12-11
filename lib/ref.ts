@@ -37,6 +37,7 @@ export const FREQUENCES: Record<string, string> = {
   semaine: "Chaque semaine",
   mois: "Chaque mois",
   utilisation: "Après chaque utilisation",
+  fabrication: "Après chaque fabrication",
 };
 
 export const DECISIONS: Record<string, string> = {
@@ -61,6 +62,7 @@ export const SOURCES: Record<string, string> = {
   analyse: "Analyse non conforme",
   controle: "Contrôle visuel",
   reclamation: "Réclamation client",
+  instrument: "Instrument de mesure hors tolérance",
 };
 
 /** Nom affichable de la marque d'identification ovale, ex. FR 46.042.001 CE */
@@ -68,3 +70,57 @@ export function ovalMark(agrement: string) {
   const a = agrement.trim().toUpperCase().replace(/^FR\s*/, "").replace(/\s*CE$/, "");
   return a ? `FR ${a} CE` : "";
 }
+
+/* ---------------- Évolution v2 : démarrage, mode d'affichage, plan, mouvements ---------------- */
+
+export const MODES: Record<string, string> = { simplifie: "Mode simplifié", complet: "Mode complet" };
+
+export const SELLS_TO: Record<string, string> = {
+  particuliers: "Seulement aux particuliers",
+  proches: "Aussi à des magasins ou restaurants proches",
+  gros: "À des grossistes, ou loin",
+};
+export const TEAM_SIZES: Record<string, string> = { petite: "1 ou 2", moyenne: "3 à 5", grande: "6 et plus" };
+export const VOLUMES: Record<string, string> = { petit: "Moins de 1 000 L", moyen: "1 000 à 5 000 L", grand: "Plus" };
+
+/** Familles de non-conformités (écran « Signaler un problème ») */
+export const NC_CATEGORIES: Record<string, string> = {
+  froid: "Froid",
+  nettoyage: "Nettoyage",
+  nuisibles: "Nuisibles",
+  personnel: "Personnel",
+  matieres: "Matières reçues",
+  fabrication: "Fabrication",
+  analyse: "Analyse",
+  materiel: "Matériel",
+  eau: "Eau",
+  etiquetage: "Étiquetage",
+  tracabilite: "Traçabilité",
+  reclamation: "Réclamation client",
+};
+
+/** Actions rapides proposées quand une température est hors limites */
+export const QUICK_ACTIONS = ["Porte refermée", "Produits contrôlés", "Produits déplacés", "Frigoriste appelé"];
+
+/** Motifs proposés quand on supprime (annule) une saisie */
+export const CANCEL_REASONS = ["Erreur de frappe", "Mauvaise enceinte", "Saisie en double", "Autre"];
+
+/** Mouvements de stock d'un lot, hors vente pro (qui reste dans la table sales). sign = effet sur le stock. */
+export const MOVE_KINDS: Record<string, { label: string; sign: -1 | 0 }> = {
+  casse: { label: "Cassé", sign: -1 },
+  declasse: { label: "Déclassé", sign: -1 },
+  boutique: { label: "Vente boutique ou marché", sign: -1 },
+  salarie: { label: "Salariés", sign: -1 },
+  don: { label: "Don", sign: -1 },
+  perte: { label: "Perte", sign: -1 },
+  analyse: { label: "Prélevé pour analyse", sign: -1 },
+  inventaire: { label: "Inventaire", sign: 0 }, // quantité comptée : sert à mesurer l'écart, ne change pas le stock théorique
+};
+
+export const INSTRUMENT_KINDS: Record<string, string> = { thermometre: "Thermomètre", phmetre: "pH-mètre", autre: "Autre instrument" };
+
+export const ENTRY_KINDS: Record<string, string> = { lait_ferme: "Lait de la ferme", matiere: "Ingrédient", emballage: "Emballage" };
+
+/** Plafond de la dérogation à l'agrément : part de la production livrée aux professionnels */
+export const DEROGATION_CEILING = 30;
+export const DEROGATION_KM = 80;

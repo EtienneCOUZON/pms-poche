@@ -1,0 +1,63 @@
+import { all, one } from "@/lib/db";
+import { today } from "@/lib/dates";
+import { cleaningPlanToday, equipmentToday, type Eq, type PlanLine } from "@/lib/today";
+
+export type InstrumentDue = { id: number; name: string; kind: string; tolerance: number; frequency: string; status: string; last: string | null; due: boolean };
+export type AnalysisDue = { id: number; label: string; per_month: number; done: number; left: number };
+
+/** Instruments de mesure et leur contrôle : « à faire » selon la fréquence (mois, ou avant chaque utilisation) */
+export async function instrumentsToday(uid: number): Promise<InstrumentDue[]> {
+  const d = today();
+  const rows = await all<Omit<InstrumentDue, "due">>(
+    `SELECT i.id, i.name, i.kind, i.tolerance, i.frequency, i.status,
+       (SELECT MAX(created_at) FROM instrument_checks c WHERE c.instrument_id = i.id AND c.cancelled_at IS NULL) AS last
+     FROM instruments i WHERE i.user_id = ? AND i.archived = 0 ORDER BY i.id`,
+    [uid],
+  );
+  return rows.map((r) => {
+    const since = r.frequency === "utilisation" ? d : d.slice(0, 8) + "01";
+    return { ...r, tolerance: Number(r.tolerance), due: !r.last || r.last.slice(0, 10) < since };
+  });
+}
+
+/** Plan d'analyses : prélèvements restant à faire ce mois */
+export async function analysesDue(uid: number): Promise<AnalysisDue[]> {
+  const month = today().slice(0, 8);
+  const plan = await all<{ id: number; label: string; per_month: number }>(
+    "SELECT id, label, per_month FROM analysis_plan WHERE user_id = ? AND archived = 0 ORDER BY id",
+    [uid],
+  );
+  const out: AnalysisDue[] = [];
+  for (const p of plan) {
+    const n = await one<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM samples WHERE user_id = ? AND plan_id = ? AND cancelled_at IS NULL AND sent_on LIKE ?",
+      [uid, p.id, `${month}%`],
+    );
+    const done = Number(n?.n ?? 0);
+    out.push({ ...p, done, left: Math.max(0, Number(p.per_month) - done) });
+  }
+  return out;
+}
+
+export async function openNcCount(uid: number): Promise<number> {
+  const r = await one<{ n: number }>("SELECT COUNT(*) AS n FROM nonconformities WHERE user_id = ? AND closed_at IS NULL", [uid]);
+  return Number(r?.n ?? 0);
+}
+
+export type Today = {
+  equipments: Eq[];
+  cleaning: PlanLine[];
+  instruments: InstrumentDue[];
+  analyses: AnalysisDue[];
+};
+
+/** Tout ce que le plan de l'atelier demande pour aujourd'hui */
+export async function planToday(uid: number): Promise<Today> {
+  const [equipments, cleaning, instruments, analyses] = await Promise.all([
+    equipmentToday(uid),
+    cleaningPlanToday(uid),
+    instrumentsToday(uid),
+    analysesDue(uid),
+  ]);
+  return { equipments, cleaning, instruments, analyses };
+}

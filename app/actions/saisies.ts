@@ -6,7 +6,8 @@ import { requireUser } from "@/lib/auth";
 import { addDays, compact, nowStamp, num, today } from "@/lib/dates";
 import { back, go, isoDate, numOrNull, txt } from "@/lib/form";
 import { openNC } from "@/lib/nc";
-import { ALLERGENS, DECISIONS, FATES, FREQUENCES } from "@/lib/ref";
+import { ALLERGENS, CANCEL_REASONS, DECISIONS, FATES, FREQUENCES, NC_CATEGORIES } from "@/lib/ref";
+import { ncLevel } from "@/lib/nc";
 
 const done = (path: string, ok: string): never => {
   revalidatePath("/", "layout");
@@ -17,28 +18,35 @@ const done = (path: string, ok: string): never => {
 
 export async function addReception(f: FormData) {
   const s = await requireUser();
+  const ret = back(f, "/receptions");
+  const kind = ["lait_ferme", "emballage", "matiere"].includes(txt(f, "kind")) ? txt(f, "kind") : "matiere";
   let supplierId = Number(txt(f, "supplier_id")) || 0;
   const newSupplier = txt(f, "new_supplier");
+  // Lait de la ferme : fournisseur interne, créé au premier usage
+  if (kind === "lait_ferme" && !supplierId && !newSupplier) {
+    const own = await one<{ id: number }>("SELECT id FROM suppliers WHERE user_id = ? AND kind = 'interne'", [s.uid]);
+    supplierId = own ? Number(own.id) : Number((await run("INSERT INTO suppliers (user_id, name, statut, kind) VALUES (?, 'Lait de la ferme', 'Production de la ferme', 'interne')", [s.uid])).lastInsertRowid);
+  }
   if (newSupplier) {
     const r = await run("INSERT INTO suppliers (user_id, name, statut) VALUES (?, ?, ?)", [s.uid, newSupplier, txt(f, "new_statut")]);
     supplierId = Number(r.lastInsertRowid);
   }
   const sup = await one<{ id: number; name: string }>("SELECT id, name FROM suppliers WHERE id = ? AND user_id = ?", [supplierId, s.uid]);
-  if (!sup) go("/receptions", { erreur: "Choisissez ou ajoutez le fournisseur." });
+  if (!sup) go(ret, { erreur: "Choisissez ou ajoutez le fournisseur." });
   const product = txt(f, "product");
-  if (!product) go("/receptions", { erreur: "Indiquez le produit reçu." });
+  if (!product) go(ret, { erreur: "Indiquez le produit reçu." });
 
   const visualOk = txt(f, "visual") !== "non";
   const decision = txt(f, "decision") in DECISIONS ? txt(f, "decision") : visualOk ? "accepte" : "refuse";
   const action = txt(f, "action");
   if ((!visualOk || decision !== "accepte") && !action) {
-    go("/receptions", { erreur: "Réception non conforme : décrivez ce qui ne va pas et ce que vous faites." });
+    go(ret, { erreur: "Réception non conforme : décrivez ce qui ne va pas et ce que vous faites." });
   }
   const author = txt(f, "author");
   await run(
-    `INSERT INTO receptions (user_id, supplier_id, product, lot, dlc, quantity, temp, visual_ok, decision, bl_ref, author, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [s.uid, sup!.id, product, txt(f, "lot"), txt(f, "dlc"), txt(f, "quantity"), numOrNull(f, "temp"), visualOk ? 1 : 0, decision, txt(f, "bl_ref"), author, nowStamp()],
+    `INSERT INTO receptions (user_id, supplier_id, product, lot, dlc, quantity, temp, visual_ok, decision, bl_ref, author, created_at, kind)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [s.uid, sup!.id, product, txt(f, "lot"), txt(f, "dlc"), txt(f, "quantity"), numOrNull(f, "temp"), visualOk ? 1 : 0, decision, txt(f, "bl_ref"), author, nowStamp(), kind],
   );
   if (!visualOk || decision !== "accepte") {
     await openNC({
@@ -47,9 +55,11 @@ export async function addReception(f: FormData) {
       description: `Réception ${DECISIONS[decision].toLowerCase()} : ${product} de ${sup!.name}${txt(f, "lot") ? ` (lot ${txt(f, "lot")})` : ""}.`,
       action,
       author,
+      category: "matieres",
+      level: 1,
     });
   }
-  done("/receptions", `Réception enregistrée : ${product}.`);
+  done(ret, `Réception enregistrée : ${product}.`);
 }
 
 /* ---------------- Recettes ---------------- */
@@ -174,11 +184,16 @@ export async function createBatch(f: FormData) {
   const count = await one<{ n: number }>("SELECT COUNT(*) AS n FROM batches WHERE user_id = ? AND code LIKE ?", [s.uid, `${prefix}%`]);
   const code = prefix + String(Number(count?.n ?? 0) + 1).padStart(2, "0");
   const author = txt(f, "author");
+  const qn = numOrNull(f, "qty_made");
+  const qtyMade = qn !== null && qn > 0 ? Math.round(qn) : null;
 
   const res = await run(
-    `INSERT INTO batches (user_id, recipe_id, code, made_on, quantity, raw_lots, dlc, notes, author, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [s.uid, recipe.id, code, madeOn, txt(f, "quantity"), txt(f, "raw_lots"), addDays(madeOn, Number(recipe.dlc_days)), txt(f, "notes"), author, nowStamp()],
+    `INSERT INTO batches (user_id, recipe_id, code, made_on, quantity, raw_lots, dlc, notes, author, created_at, qty_made, milk_l)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      s.uid, recipe.id, code, madeOn, txt(f, "quantity") || (qtyMade ? String(qtyMade) : ""), txt(f, "raw_lots"),
+      addDays(madeOn, Number(recipe.dlc_days)), txt(f, "notes"), author, nowStamp(), qtyMade, numOrNull(f, "milk_l"),
+    ],
   );
   const batchId = Number(res.lastInsertRowid);
 
@@ -202,12 +217,20 @@ export async function createBatch(f: FormData) {
       batchCodes: code,
       action,
       author,
+      category: "fabrication",
+      level: 1,
     });
   }
   done(`/lots/${batchId}`, `Lot ${code} créé.${bad.length ? " Une non-conformité a été ouverte." : ""}`);
 }
 
 /* ---------------- Ventes ---------------- */
+
+/** « 120 » ou « 120 pots » → 120 ; texte sans nombre → null */
+function qtyNum(v: string): number | null {
+  const m = v.replace(",", ".").match(/\d+(\.\d+)?/);
+  return m ? Math.round(Number(m[0])) : null;
+}
 
 export async function addSale(f: FormData) {
   const s = await requireUser();
@@ -234,10 +257,14 @@ export async function addSale(f: FormData) {
   );
   if (!client) go(ret, { erreur: "Choisissez ou ajoutez le client." });
   await run(
-    "INSERT INTO sales (user_id, batch_id, client_id, sold_on, quantity, temp, author, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    [s.uid, batch!.id, client!.id, isoDate(txt(f, "sold_on"), today()), txt(f, "quantity"), numOrNull(f, "temp"), txt(f, "author"), nowStamp()],
+    "INSERT INTO sales (user_id, batch_id, client_id, sold_on, quantity, temp, author, created_at, qty_num) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [s.uid, batch!.id, client!.id, isoDate(txt(f, "sold_on"), today()), txt(f, "quantity"), numOrNull(f, "temp"), txt(f, "author"), nowStamp(), qtyNum(txt(f, "quantity"))],
   );
   const far = client!.distance_km !== null && Number(client!.distance_km) > 80;
+  if (txt(f, "to_bl") === "1") {
+    const last = await one<{ id: number }>("SELECT MAX(id) AS id FROM sales WHERE user_id = ?", [s.uid]);
+    if (last) done(`/bl/${last.id}`, `Vente du lot ${batch!.code} à ${client!.name} enregistrée.`);
+  }
   done(ret, `Vente du lot ${batch!.code} à ${client!.name} enregistrée.${far ? " Attention : client à plus de 80 km (limite de la dérogation)." : ""}`);
 }
 
@@ -248,15 +275,16 @@ export async function addEquipment(f: FormData) {
   const name = txt(f, "name");
   const min = numOrNull(f, "min_temp");
   const max = numOrNull(f, "max_temp");
-  if (!name || min === null || max === null || min > max) go("/releves", { erreur: "Nom, température mini et maxi obligatoires (mini ≤ maxi)." });
+  const ret = back(f, "/releves");
+  if (!name || min === null || max === null || min > max) go(ret, { erreur: "Nom, température mini et maxi obligatoires (mini ≤ maxi)." });
   await run("INSERT INTO equipment (user_id, name, min_temp, max_temp) VALUES (?, ?, ?, ?)", [s.uid, name, min, max]);
-  done("/releves", `Enceinte « ${name} » ajoutée.`);
+  done(ret, `Enceinte « ${name} » ajoutée.`);
 }
 
 export async function archiveEquipment(f: FormData) {
   const s = await requireUser();
   await run("UPDATE equipment SET archived = 1 WHERE id = ? AND user_id = ?", [Number(txt(f, "id")), s.uid]);
-  done("/releves", "Enceinte retirée de la liste.");
+  done(back(f, "/releves"), "Enceinte retirée de la liste.");
 }
 
 export async function addReading(f: FormData) {
@@ -272,7 +300,8 @@ export async function addReading(f: FormData) {
   const v = value!;
   const e = eq!;
   const conform = v >= Number(e.min_temp) && v <= Number(e.max_temp);
-  const action = txt(f, "action");
+  // Actions rapides (cases à cocher) + précision libre
+  const action = [...f.getAll("acts").map(String), txt(f, "action")].filter(Boolean).join(" · ");
   if (!conform && !action) {
     go(ret, { erreur: `${e.name} : ${num(v)} °C est hors limites (${num(e.min_temp)} à ${num(e.max_temp)} °C). Décrivez l'action corrective et le devenir des produits.` });
   }
@@ -287,7 +316,7 @@ export async function addReading(f: FormData) {
     nowStamp(),
   ]);
   if (!conform) {
-    await openNC({ uid: s.uid, source: "temperature", description: `${e.name} à ${num(v)} °C (limites ${num(e.min_temp)} à ${num(e.max_temp)} °C).`, action, author });
+    await openNC({ uid: s.uid, source: "temperature", description: `${e.name} à ${num(v)} °C (limites ${num(e.min_temp)} à ${num(e.max_temp)} °C).`, action, author, category: "froid", level: 2 });
   }
   done(ret, `${e.name} : ${num(v)} °C enregistré${conform ? "." : ", non-conformité ouverte."}`);
 }
@@ -295,16 +324,19 @@ export async function addReading(f: FormData) {
 export async function addCleaningPlan(f: FormData) {
   const s = await requireUser();
   const zone = txt(f, "zone");
-  if (!zone) go("/releves", { erreur: "Indiquez la zone ou le matériel." });
+  const ret = back(f, "/releves");
+  if (!zone) go(ret, { erreur: "Indiquez la zone ou le matériel." });
   const freq = txt(f, "frequency") in FREQUENCES ? txt(f, "frequency") : "jour";
-  await run("INSERT INTO cleaning_plan (user_id, zone, frequency, product) VALUES (?, ?, ?, ?)", [s.uid, zone, freq, txt(f, "product")]);
-  done("/releves", `« ${zone} » ajouté au plan de nettoyage.`);
+  await run("INSERT INTO cleaning_plan (user_id, zone, frequency, product, method, assignee) VALUES (?, ?, ?, ?, ?, ?)", [
+    s.uid, zone, freq, txt(f, "product"), txt(f, "method"), txt(f, "assignee"),
+  ]);
+  done(ret, `« ${zone} » ajouté au plan de nettoyage.`);
 }
 
 export async function archiveCleaningPlan(f: FormData) {
   const s = await requireUser();
   await run("UPDATE cleaning_plan SET archived = 1 WHERE id = ? AND user_id = ?", [Number(txt(f, "id")), s.uid]);
-  done("/releves", "Ligne retirée du plan de nettoyage.");
+  done(back(f, "/releves"), "Ligne retirée du plan de nettoyage.");
 }
 
 export async function addCleaning(f: FormData) {
@@ -353,15 +385,25 @@ export async function addNC(f: FormData) {
   const s = await requireUser();
   const description = txt(f, "description");
   if (!description) go("/non-conformites", { erreur: "Décrivez ce qui s'est passé." });
+  const category = txt(f, "category") in NC_CATEGORIES ? txt(f, "category") : "";
+  const where = ["chez_moi", "vendus"].includes(txt(f, "where")) ? txt(f, "where") : "";
+  const danger = ["non", "oui", "doute"].includes(txt(f, "danger")) ? txt(f, "danger") : "";
+  const level = ncLevel(where, danger);
+  const batchCodes = [...f.getAll("batch_list").map(String), txt(f, "batch_codes")].filter(Boolean).join(", ");
   await openNC({
     uid: s.uid,
-    source: txt(f, "source") === "reclamation" ? "reclamation" : "manuel",
+    source: txt(f, "source") === "reclamation" || category === "reclamation" ? "reclamation" : "manuel",
     description,
-    batchCodes: txt(f, "batch_codes"),
+    batchCodes,
     action: txt(f, "action"),
     author: txt(f, "author"),
+    category,
+    level,
+    where,
+    danger,
+    prevention: txt(f, "prevention"),
   });
-  done("/non-conformites", "Non-conformité ouverte.");
+  done("/non-conformites", level >= 2 ? `Non-conformité ouverte, niveau ${level} : voir « Faut-il prévenir la DDPP ? ».` : "Non-conformité ouverte.");
 }
 
 export async function updateNC(f: FormData) {
@@ -417,11 +459,13 @@ export async function cancelEntry(f: FormData) {
   const table = txt(f, "table") as Cancellable;
   const ret = back(f, "/");
   if (!CANCELLABLE.includes(table)) go(ret, { erreur: "Action impossible." });
-  const reason = txt(f, "reason");
+  const preset = txt(f, "reason_preset");
+  const reason = [CANCEL_REASONS.includes(preset) ? preset : "", txt(f, "reason")].filter(Boolean).join(" : ");
   if (!reason) go(ret, { erreur: "Indiquez pourquoi vous annulez cette saisie." });
-  await run(`UPDATE ${table} SET cancelled_at = ?, cancel_reason = ? WHERE id = ? AND user_id = ? AND cancelled_at IS NULL`, [
+  await run(`UPDATE ${table} SET cancelled_at = ?, cancel_reason = ?, cancelled_by = ? WHERE id = ? AND user_id = ? AND cancelled_at IS NULL`, [
     nowStamp(),
     reason,
+    txt(f, "author"),
     Number(txt(f, "id")),
     s.uid,
   ]);

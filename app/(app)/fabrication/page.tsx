@@ -56,6 +56,12 @@ export default async function Fabrication({ searchParams }: { searchParams: Prom
      ORDER BY r.id DESC LIMIT 40`,
     [s.uid, addDays(today(), -60)],
   );
+  // Rendement habituel de ce produit (lait par pièce), d'après les lots précédents chiffrés
+  const yieldRow = await one<{ l: number | null }>(
+    "SELECT AVG(milk_l * 1.0 / qty_made) AS l FROM batches WHERE user_id = ? AND recipe_id = ? AND cancelled_at IS NULL AND qty_made > 0 AND milk_l > 0",
+    [s.uid, recipe.id],
+  );
+  const usual = yieldRow?.l ? num(Math.round(Number(yieldRow.l) * 100) / 100) : "";
   const lim = (c: Check) =>
     [c.min_val !== null ? `mini ${num(c.min_val)}` : "", c.max_val !== null ? `maxi ${num(c.max_val)}` : ""].filter(Boolean).join(" · ");
 
@@ -79,6 +85,22 @@ export default async function Fabrication({ searchParams }: { searchParams: Prom
               <input id="quantity" name="quantity" placeholder="ex. 24 pots" />
             </div>
           </div>
+        </section>
+
+        <section className="card">
+          <h2>Quantités et rendement</h2>
+          <p className="meta" style={{ marginTop: -4 }}>Facultatif : sert au stock du lot, au bilan et au rendement habituel.</p>
+          <div className="row">
+            <div>
+              <label htmlFor="milk_l">Lait mis en œuvre (L)</label>
+              <input id="milk_l" name="milk_l" inputMode="decimal" />
+            </div>
+            <div>
+              <label htmlFor="qty_made">Pièces fabriquées</label>
+              <input id="qty_made" name="qty_made" inputMode="numeric" placeholder="ex. 800" />
+            </div>
+          </div>
+          {usual && <p className="hint">Rendement habituel : {usual} L par pièce.</p>}
         </section>
 
         {checks.length > 0 && (

@@ -10,6 +10,10 @@ const TRACE = `author TEXT NOT NULL DEFAULT '',
     cancelled_at TEXT,
     cancel_reason TEXT`;
 
+// Idem pour les tables ajoutées en v2 : on garde aussi QUI a annulé la saisie
+const TRACE_BY = `${TRACE},
+    cancelled_by TEXT NOT NULL DEFAULT ''`;
+
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -195,9 +199,105 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS i_cleanings ON cleanings(user_id, created_at)`,
   `CREATE INDEX IF NOT EXISTS i_sales ON sales(user_id, batch_id)`,
   `CREATE INDEX IF NOT EXISTS i_inputs ON batch_inputs(batch_id)`,
+  /* ---- Évolution « maquette v2 » : tables ajoutées, aucune table existante n'est modifiée ici (voir MIGRATIONS) ---- */
+  `CREATE TABLE IF NOT EXISTS team_members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT '',
+    archived INTEGER NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS instruments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'thermometre',
+    tolerance REAL NOT NULL DEFAULT 1,
+    frequency TEXT NOT NULL DEFAULT 'mois',
+    equipment_id INTEGER,
+    status TEXT NOT NULL DEFAULT 'ok',
+    archived INTEGER NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS instrument_checks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    instrument_id INTEGER NOT NULL,
+    reference REAL,
+    reading REAL,
+    gap REAL NOT NULL DEFAULT 0,
+    ok INTEGER NOT NULL,
+    ${TRACE_BY}
+  )`,
+  `CREATE TABLE IF NOT EXISTS analysis_plan (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    label TEXT NOT NULL,
+    target_kind TEXT NOT NULL DEFAULT 'produit',
+    germs TEXT NOT NULL DEFAULT '',
+    per_month INTEGER NOT NULL DEFAULT 1,
+    lab TEXT NOT NULL DEFAULT '',
+    archived INTEGER NOT NULL DEFAULT 0
+  )`,
+  `CREATE TABLE IF NOT EXISTS samples (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    plan_id INTEGER,
+    batch_id INTEGER,
+    target TEXT NOT NULL,
+    germs TEXT NOT NULL DEFAULT '',
+    lab TEXT NOT NULL DEFAULT '',
+    sent_on TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'attente',
+    ${TRACE_BY}
+  )`,
+  `CREATE TABLE IF NOT EXISTS stock_moves (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    batch_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    quantity INTEGER NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    ${TRACE_BY}
+  )`,
+  `CREATE INDEX IF NOT EXISTS i_moves ON stock_moves(user_id, batch_id)`,
+  `CREATE INDEX IF NOT EXISTS i_samples ON samples(user_id, status)`,
 ];
 
-const MIGRATIONS = [`ALTER TABLE users ADD COLUMN phone TEXT NOT NULL DEFAULT ''`];
+/** Colonnes ajoutées après la mise en ligne : ajoutées une fois, l'erreur « colonne déjà présente » est ignorée */
+const MIGRATIONS = [
+  `ALTER TABLE users ADD COLUMN phone TEXT NOT NULL DEFAULT ''`,
+
+  // Démarrage et mode d'affichage (les comptes existants restent en mode complet, sans onboarding)
+  `ALTER TABLE users ADD COLUMN onboarded INTEGER NOT NULL DEFAULT 1`,
+  `ALTER TABLE users ADD COLUMN mode TEXT NOT NULL DEFAULT 'complet'`,
+  `ALTER TABLE users ADD COLUMN sells_to TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE users ADD COLUMN team_size TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE users ADD COLUMN volume TEXT NOT NULL DEFAULT ''`,
+  // Qui a annulé une saisie
+  ...["receptions", "batches", "sales", "readings", "cleanings", "daily_checks", "analyses"].map(
+    (t) => `ALTER TABLE ${t} ADD COLUMN cancelled_by TEXT NOT NULL DEFAULT ''`,
+  ),
+  // Entrées : lait de la ferme, ingrédient, emballage
+  `ALTER TABLE receptions ADD COLUMN kind TEXT NOT NULL DEFAULT 'matiere'`,
+  `ALTER TABLE suppliers ADD COLUMN kind TEXT NOT NULL DEFAULT ''`,
+  // Fabrication : quantités chiffrées pour le bilan de lot et le rendement
+  `ALTER TABLE batches ADD COLUMN qty_made INTEGER`,
+  `ALTER TABLE batches ADD COLUMN milk_l REAL`,
+  `ALTER TABLE batches ADD COLUMN blocked INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE sales ADD COLUMN qty_num INTEGER`,
+  `ALTER TABLE sales ADD COLUMN bl_no TEXT NOT NULL DEFAULT ''`,
+  // Plan de nettoyage : méthode et personne responsable
+  `ALTER TABLE cleaning_plan ADD COLUMN method TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE cleaning_plan ADD COLUMN assignee TEXT NOT NULL DEFAULT ''`,
+  // Non-conformités : famille, niveau (1 à 3), où sont les produits, danger, action préventive
+  `ALTER TABLE nonconformities ADD COLUMN category TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE nonconformities ADD COLUMN level INTEGER NOT NULL DEFAULT 1`,
+  `ALTER TABLE nonconformities ADD COLUMN products_where TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE nonconformities ADD COLUMN danger TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE nonconformities ADD COLUMN prevention TEXT NOT NULL DEFAULT ''`,
+  // Analyses : lien avec le prélèvement d'origine
+  `ALTER TABLE analyses ADD COLUMN sample_id INTEGER`,
+];
 
 export async function getDb(): Promise<Client> {
   if (!client) {
@@ -242,5 +342,8 @@ export async function run(sql: string, args: Args = []) {
 }
 
 /** Tables dont on peut annuler une ligne (avec motif) — jamais de suppression. */
-export const CANCELLABLE = ["receptions", "batches", "sales", "readings", "cleanings", "daily_checks", "analyses"] as const;
+export const CANCELLABLE = [
+  "receptions", "batches", "sales", "readings", "cleanings", "daily_checks", "analyses",
+  "instrument_checks", "samples", "stock_moves",
+] as const;
 export type Cancellable = (typeof CANCELLABLE)[number];

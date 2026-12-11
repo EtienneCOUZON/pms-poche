@@ -1,9 +1,15 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import Tabs from "@/components/Tabs";
 import { requireUser } from "@/lib/auth";
+import { getProfile } from "@/lib/profile";
+import { openNcCount } from "@/lib/tasks";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await requireUser();
+  const [profile, openNC] = await Promise.all([getProfile(s.uid), openNcCount(s.uid)]);
+  // Nouveau compte : les trois questions de démarrage choisissent le mode d'affichage
+  if (!profile.onboarded) redirect("/demarrage");
   return (
     <>
       <header className="top">
@@ -11,15 +17,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Link href="/" className="logo">
             <span className="m">E</span>
             <span className="t">
-              ECLA <span>Études</span>
+              Mon <span>PMS</span>
               <small>{s.farm}</small>
             </span>
           </Link>
-          <Link href="/atelier" className="top-link">Mon atelier</Link>
+          <Link href="/menu" className="top-link" aria-label="Menu et compte">Menu</Link>
         </div>
       </header>
       <main className="wrap">{children}</main>
-      <Tabs />
+      <Tabs openNC={openNC} />
     </>
   );
 }

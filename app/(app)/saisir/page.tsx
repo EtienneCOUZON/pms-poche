@@ -1,12 +1,13 @@
 import Link from "next/link";
 
 const TILES = [
-  { href: "/receptions", n: "Arrivée", t: "Réception", d: "Matières premières reçues" },
+  { href: "/entree", n: "Arrivée", t: "Entrée", d: "Lait, ingrédients, emballages" },
   { href: "/fabrication", n: "Production", t: "Fabrication", d: "Crée le lot et la DLC" },
-  { href: "/ventes", n: "Départ", t: "Vente / livraison", d: "Client servi, bon de livraison" },
+  { href: "/sortie", n: "Départ", t: "Sortie", d: "Vente pro, boutique, perte, don" },
   { href: "/releves", n: "Chaque jour", t: "Température", d: "Chambres froides, caves" },
   { href: "/releves#nettoyage", n: "Chaque jour", t: "Nettoyage", d: "Plan de nettoyage" },
-  { href: "/analyses", n: "Laboratoire", t: "Analyse", d: "Résultat d'autocontrôle" },
+  { href: "/analyses", n: "Laboratoire", t: "Analyse", d: "Prélèvement, résultat" },
+  { href: "/mesures", n: "Chaque mois", t: "Mesure de contrôle", d: "Thermomètres, pH-mètre" },
   { href: "/non-conformites#nouvelle", n: "Problème", t: "Non-conformité", d: "Incident, réclamation" },
   { href: "/etiquettes", n: "Impression", t: "Étiquettes", d: "Planche A4 d'un lot" },
 ];

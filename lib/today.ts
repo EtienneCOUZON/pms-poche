@@ -27,8 +27,17 @@ export async function cleaningPlanToday(uid: number): Promise<PlanLine[]> {
     [uid],
   );
   const since: Record<string, string> = { jour: d, semaine: weekStart(d), mois: d.slice(0, 8) + "01" };
+  // « Après chaque fabrication » : due si un lot a été créé aujourd'hui après le dernier nettoyage
+  const lastBatch = await all<{ at: string }>(
+    "SELECT MAX(created_at) AS at FROM batches WHERE user_id = ? AND cancelled_at IS NULL AND made_on = ?",
+    [uid, d],
+  );
+  const batchAt = lastBatch[0]?.at ?? null;
   return rows.map((r) => ({
     ...r,
-    due: r.frequency in since && (!r.last || r.last.slice(0, 10) < since[r.frequency]),
+    due:
+      r.frequency === "fabrication"
+        ? !!batchAt && (!r.last || r.last < batchAt)
+        : r.frequency in since && (!r.last || r.last.slice(0, 10) < since[r.frequency]),
   }));
 }
