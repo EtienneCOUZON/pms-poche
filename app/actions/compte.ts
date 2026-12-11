@@ -31,12 +31,13 @@ export async function register(f: FormData) {
     go("/connexion?creer=1", { erreur: "Renseignez la ferme, un e-mail valide et un mot de passe d'au moins 8 caractères." });
   }
   if (!phone) go("/connexion?creer=1", { erreur: "Indiquez un numéro de téléphone valide (ex. 06 12 34 56 78)." });
-  if (!f.get("cgu")) go("/connexion?creer=1", { erreur: "Merci d'accepter les conditions générales d'utilisation." });
+  if (!f.get("cgu")) go("/connexion?creer=1", { erreur: "Merci d'accepter les conditions générales d'utilisation et la newsletter." });
   if (await one("SELECT id FROM users WHERE email = ?", [email])) {
     go("/connexion", { erreur: "Un compte existe déjà avec cet e-mail : connectez-vous." });
   }
   const hash = await bcrypt.hash(password, 10);
-  const newsletter = f.get("newsletter") ? 1 : 0;
+  // Une seule case : l'acceptation des CGU vaut aussi acceptation de la newsletter (désinscription possible dans la fiche atelier)
+  const newsletter = 1;
   const now = nowStamp();
   const res = await run(
     "INSERT INTO users (email, password_hash, farm_name, phone, newsletter, newsletter_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",

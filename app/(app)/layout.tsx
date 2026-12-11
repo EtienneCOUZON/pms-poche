@@ -15,7 +15,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <header className="top">
         <div className="top-in">
           <Link href="/" className="logo">
-            <span className="m">E</span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.png" alt="" width={34} height={39} className="m" />
             <span className="t">
               Mon <span>PMS</span>
               <small>{s.farm}</small>

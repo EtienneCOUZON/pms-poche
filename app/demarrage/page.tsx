@@ -32,7 +32,8 @@ export default async function Demarrage({ searchParams }: { searchParams: Promis
   const Head = ({ n }: { n: number }) => (
     <>
       <div className="logo" style={{ margin: "6px 0 14px" }}>
-        <span className="m">E</span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.png" alt="" width={34} height={39} className="m" />
         <span className="t">Mon <span>PMS</span></span>
       </div>
       <p className="meta" style={{ margin: 0 }}>Étape {n} sur 3</p>

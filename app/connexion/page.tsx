@@ -10,7 +10,8 @@ export default async function Connexion({ searchParams }: { searchParams: Promis
   return (
     <main className="auth">
       <div className="logo" style={{ marginBottom: 18 }}>
-        <span className="m">E</span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.png" alt="" width={34} height={39} className="m" />
         <span className="t">
           ECLA <span>Études</span>
           <small>Transformation à la ferme</small>
@@ -51,15 +52,9 @@ export default async function Connexion({ searchParams }: { searchParams: Promis
           <label className="check">
             <input type="checkbox" name="cgu" required />
             <span>
-              J&apos;accepte les <Link href="/cgu" target="_blank">conditions générales d&apos;utilisation</Link> et la{" "}
-              <Link href="/confidentialite" target="_blank">politique de confidentialité</Link>.
-            </span>
-          </label>
-          <label className="check" style={{ marginTop: 10 }}>
-            <input type="checkbox" name="newsletter" defaultChecked />
-            <span>
-              Recevoir nos conseils par e-mail : normes, contrôles DDPP, astuces PMS. Un e-mail de temps en temps, désinscription en
-              un clic.
+              J&apos;accepte les <Link href="/cgu" target="_blank">conditions générales d&apos;utilisation</Link>, la{" "}
+              <Link href="/confidentialite" target="_blank">politique de confidentialité</Link> et de recevoir la newsletter
+              (normes, contrôles DDPP, astuces PMS). Désinscription en un clic, à tout moment.
             </span>
           </label>
           <button className="btn" type="submit">Créer mon compte gratuit</button>

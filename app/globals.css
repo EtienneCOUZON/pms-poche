@@ -34,7 +34,7 @@ a { color: var(--g); }
 .top { position: sticky; top: 0; z-index: 20; background: rgba(255,255,255,.96); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
 .top-in { max-width: 680px; margin: 0 auto; height: 60px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); min-width: 0; }
-.logo .m { width: 32px; height: 32px; border-radius: 9px; background: var(--g); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 17px; flex-shrink: 0; }
+.logo .m { width: auto; height: 36px; flex-shrink: 0; object-fit: contain; }
 .logo .t { font-weight: 700; letter-spacing: -.02em; font-size: 17px; line-height: 1.1; }
 .logo .t span { color: var(--g); }
 .logo small { display: block; font-size: 12.5px; font-weight: 500; color: var(--mut); letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 52vw; }

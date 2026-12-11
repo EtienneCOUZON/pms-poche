@@ -33,10 +33,10 @@ export default function CGU() {
 
       <h2>4. Conseils par e-mail (newsletter)</h2>
       <p>
-        Lors de l&apos;inscription, l&apos;utilisateur choisit de recevoir ou non les conseils par e-mail d&apos;ECLA Études (newsletter) :
-        normes et réglementation sanitaire, contrôles DDPP, astuces PMS, équipements et projets de transformation à la ferme. Il lui
-        suffit de laisser cochée ou de décocher la case prévue. Il peut modifier ce choix à tout moment dans sa fiche atelier et se
-        désinscrire en un clic depuis chaque e-mail. Ce choix n&apos;a aucun effet sur l&apos;accès à l&apos;outil.
+        En acceptant les présentes conditions à l&apos;inscription, l&apos;utilisateur accepte aussi de recevoir les conseils par e-mail
+        d&apos;ECLA Études (newsletter) : normes et réglementation sanitaire, contrôles DDPP, astuces PMS, équipements et projets de
+        transformation à la ferme. Il peut se désinscrire à tout moment, en un clic depuis chaque e-mail ou dans sa fiche atelier. La
+        désinscription n&apos;a aucun effet sur l&apos;accès à l&apos;outil.
       </p>
 
       <h2>5. Données</h2>

@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: "Votre PMS dans la poche : fabrications, lots, relevés et étiquettes au même endroit, sur votre téléphone.",
   appleWebApp: { capable: true, title: "Mon PMS", statusBarStyle: "default" },
   icons: {
-    icon: [{ url: "/icons/icon-192.png", type: "image/png", sizes: "192x192" }, { url: "/icon.svg", type: "image/svg+xml" }],
+    icon: [{ url: "/icons/icon-192.png", type: "image/png", sizes: "192x192" }],
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
   },
   formatDetection: { telephone: false },
