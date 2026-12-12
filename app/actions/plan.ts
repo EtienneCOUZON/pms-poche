@@ -228,18 +228,17 @@ export async function archiveAnalysisPlan(f: FormData) {
 export async function addSample(f: FormData) {
   const s = await requireUser();
   const planId = Number(txt(f, "plan_id")) || null;
-  const batchId = Number(txt(f, "batch_id")) || null;
+  const plan = planId ? await one<{ germs: string; label: string; target_kind: string }>("SELECT germs, label, target_kind FROM analysis_plan WHERE id = ? AND user_id = ?", [planId, s.uid]) : null;
+  // Analyse de surface : pas de lot
+  const batchId = plan?.target_kind === "surface" ? null : Number(txt(f, "batch_id")) || null;
   let target = txt(f, "target");
   let germs = txt(f, "germs");
   if (batchId) {
     const b = await one<{ code: string }>("SELECT code FROM batches WHERE id = ? AND user_id = ?", [batchId, s.uid]);
     if (b && !target) target = b.code;
   }
-  if (planId) {
-    const p = await one<{ germs: string; label: string }>("SELECT germs, label FROM analysis_plan WHERE id = ? AND user_id = ?", [planId, s.uid]);
-    if (p && !germs) germs = p.germs;
-    if (p && !target) target = p.label;
-  }
+  if (plan && !germs) germs = plan.germs;
+  if (plan && !target) target = plan.label;
   if (!target) go("/analyses", { erreur: "Indiquez le produit ou la surface prélevé." });
   await run(
     "INSERT INTO samples (user_id, plan_id, batch_id, target, germs, lab, sent_on, author, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",

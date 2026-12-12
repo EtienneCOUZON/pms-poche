@@ -83,7 +83,7 @@ export default async function Aujourdhui({ searchParams }: { searchParams: Msg }
           <ul className="list" style={later > 0 ? { marginTop: 10 } : undefined}>
             {wait.samples.map((x) => (
               <li key={`s${x.id}`}>
-                <Link href="/analyses" className="rowlink"><b>{x.target}</b><div className="meta">Résultat d&apos;analyse attendu · envoyé le {fr(x.sent_on)}</div></Link>
+                <Link href={`/analyses?prelevement=${x.id}#s-${x.id}`} className="rowlink"><b>{x.target}</b><div className="meta">Résultat d&apos;analyse attendu · envoyé le {fr(x.sent_on)}</div></Link>
               </li>
             ))}
             {wait.instruments.map((x) => (

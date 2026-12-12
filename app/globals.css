@@ -459,3 +459,7 @@ details.acc[open] > summary + .acc-item { margin-top: 12px; }
 .chk .tx b { font-weight: 600; }
 .chk .tx small { color: var(--mut); font-size: 13.5px; }
 .chk.on .tx b { color: var(--mut); text-decoration: line-through; }
+
+/* Nouveau prélèvement : pas de lot pour une analyse de surface */
+.sampleform:has(#plan_id option[data-surface]:checked) .lotfield { display: none; }
+#prelevement, details[id^="s-"] { scroll-margin-top: 24px; }

@@ -127,7 +127,7 @@ export function AnalysisRow({ a }: { a: AnalysisDue }) {
   const state: State = a.left === 0 ? "done" : "todo";
   const period = a.every_months > 1 ? `sur ${a.every_months} mois` : "ce mois";
   return (
-    <Link href="/analyses" className={`rl ${state}`}>
+    <Link href={`/analyses?plan=${a.id}#prelevement`} className={`rl ${state}`}>
       <Head state={state} title={a.label} meta={a.left === 0 ? `Analyse · faite ${period}` : `Analyse · ${a.left} prélèvement${a.left > 1 ? "s" : ""} à faire ${period}`} />
     </Link>
   );

@@ -5,7 +5,7 @@ import { addAnalysis } from "@/app/actions/saisies";
 import Link from "next/link";
 import { addSample, addSampleResult } from "@/app/actions/plan";
 import { analysesDue } from "@/lib/tasks";
-import { Author, CancelForm, CancelledNote, Flash, type Msg } from "@/components/ui";
+import { Author, CancelForm, CancelledNote, Flash } from "@/components/ui";
 
 type A = {
   id: number; lab: string; sampled_on: string; target: string; batch_code: string; germ: string; result: string; conform: number;
@@ -13,7 +13,8 @@ type A = {
 };
 type Sample = { id: number; target: string; germs: string; lab: string; sent_on: string };
 
-export default async function Analyses({ searchParams }: { searchParams: Msg }) {
+/** Analyses. ?plan=ID : nouveau prélèvement pour cette analyse du plan ; ?prelevement=ID : ouvre ce prélèvement en attente. */
+export default async function Analyses({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string; plan?: string; prelevement?: string }> }) {
   const s = await requireUser();
   const m = await searchParams;
   const rows = await all<A>("SELECT * FROM analyses WHERE user_id = ? ORDER BY sampled_on DESC, id DESC LIMIT 100", [s.uid]);
@@ -30,12 +31,12 @@ export default async function Analyses({ searchParams }: { searchParams: Msg }) 
     <>
       <h1>Analyse</h1>
       <p className="sub">Deux temps : le prélèvement, puis le résultat du laboratoire. Gardez les rapports du laboratoire (3 ans).</p>
-      <Flash {...m} />
+      <Flash ok={m.ok} erreur={m.erreur} />
 
       {due.some((d) => d.left > 0) && (
         <section className="card warn">
           <b>À prélever ce mois</b>
-          {due.filter((d) => d.left > 0).map((d) => <div key={d.id}>{d.label} : {d.left} prélèvement{d.left > 1 ? "s" : ""}</div>)}
+          {due.filter((d) => d.left > 0).map((d) => <div key={d.id}><Link href={`/analyses?plan=${d.id}#prelevement`}>{d.label}</Link> : {d.left} prélèvement{d.left > 1 ? "s" : ""}</div>)}
         </section>
       )}
 
@@ -45,7 +46,7 @@ export default async function Analyses({ searchParams }: { searchParams: Msg }) 
           const germs = p.germs.split(",").map((g) => g.trim()).filter(Boolean);
           const list = germs.length ? germs : [""];
           return (
-            <details key={p.id} style={{ marginTop: 10 }}>
+            <details key={p.id} id={`s-${p.id}`} open={m.prelevement === String(p.id) || pending.length === 1} style={{ marginTop: 10 }}>
               <summary>{p.target}<span className="meta"> · {p.germs || "germes à préciser"} · envoyé le {fr(p.sent_on)}</span></summary>
               <form action={addSampleResult}>
                 <input type="hidden" name="sample_id" value={p.id} />
@@ -71,19 +72,22 @@ export default async function Analyses({ searchParams }: { searchParams: Msg }) 
         })}
       </section>
 
-      <section className="card">
+      <section className="card" id="prelevement">
         <h2>Nouveau prélèvement</h2>
-        <form action={addSample}>
+        <form action={addSample} className="sampleform">
           <label htmlFor="plan_id">Analyse prévue dans le plan</label>
-          <select id="plan_id" name="plan_id" defaultValue="">
+          <select id="plan_id" name="plan_id" defaultValue={due.some((d) => String(d.id) === m.plan) ? m.plan : ""}>
             <option value="">Hors plan</option>
-            {due.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+            {due.map((d) => <option key={d.id} value={d.id} data-surface={d.target_kind === "surface" ? "1" : undefined}>{d.label}{d.target_kind === "surface" ? " (surface)" : ""}</option>)}
           </select>
-          <label htmlFor="batch_id">Lot prélevé (si produit)</label>
-          <select id="batch_id" name="batch_id" defaultValue="">
-            <option value="">Aucun (surface, eau…)</option>
-            {batches.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.name}</option>)}
-          </select>
+          {/* Lot prélevé : masqué quand l'analyse choisie porte sur une surface */}
+          <div className="lotfield">
+            <label htmlFor="batch_id">Lot prélevé (si produit)</label>
+            <select id="batch_id" name="batch_id" defaultValue="">
+              <option value="">Aucun</option>
+              {batches.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.name}</option>)}
+            </select>
+          </div>
           <label htmlFor="target">Produit ou surface</label>
           <input id="target" name="target" placeholder="ex. siphon de la fromagerie (facultatif si lot choisi)" />
           <label htmlFor="germs">Germes recherchés (séparés par des virgules)</label>
