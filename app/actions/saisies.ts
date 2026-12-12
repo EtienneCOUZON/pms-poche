@@ -107,7 +107,8 @@ export async function saveRecipe(f: FormData) {
   const id = Number(txt(f, "id")) || 0;
   const first = txt(f, "first") === "1";
   const category = typeOf(txt(f, "category"))?.key ?? "";
-  const form = id ? `/recettes/${id}` : `/recettes/nouvelle?type=${category || "autre"}${first ? "&premiere=1" : ""}`;
+  const q = [category ? `type=${category}` : "", first ? "premiere=1" : ""].filter(Boolean).join("&");
+  const form = id ? `/recettes/${id}` : `/recettes/nouvelle${q ? `?${q}` : ""}`;
   const r = recipeFields(f);
   if (!r.name) go(form, { erreur: "Donnez un nom au produit." });
 

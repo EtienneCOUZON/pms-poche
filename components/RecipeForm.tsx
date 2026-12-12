@@ -1,5 +1,6 @@
 import { ALLERGENS } from "@/lib/ref";
-import { DLC_WARNING, RECIPE_TYPES, typeOf } from "@/lib/recipe-types";
+import { DLC_WARNING, typeOf } from "@/lib/recipe-types";
+import TypeSelect from "@/components/TypeSelect";
 
 export type RecipeRow = {
   id?: number; name?: string; code?: string; ingredients?: string; allergens?: string; dlc_days?: number; dlc_type?: string;
@@ -7,22 +8,15 @@ export type RecipeRow = {
 };
 
 /** Champs d'une recette (création et modification) */
-export default function RecipeFields({ r = {} }: { r?: RecipeRow }) {
+export default function RecipeFields({ r = {}, prefill, first }: { r?: RecipeRow; prefill?: boolean; first?: boolean }) {
   const al = (r.allergens ?? "").split(",");
   const t = typeOf(r.category);
-  const groups = [...new Set(RECIPE_TYPES.map((x) => x.group))];
   return (
     <>
       {r.id && <input type="hidden" name="id" value={r.id} />}
       <label htmlFor="category">Type de recette</label>
-      <select id="category" name="category" defaultValue={r.category ?? ""}>
-        <option value="">Non précisé</option>
-        {groups.map((g) => (
-          <optgroup key={g} label={g}>
-            {RECIPE_TYPES.filter((x) => x.group === g).map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
-          </optgroup>
-        ))}
-      </select>
+      <TypeSelect value={r.category ?? ""} prefill={prefill} first={first} />
+      {prefill && <p className="hint" style={{ marginTop: 4 }}>Le type remplit la durée de vie, les points critiques et les analyses courants, à ajuster.</p>}
       <label htmlFor="name">Nom du produit</label>
       <input id="name" name="name" defaultValue={r.name} placeholder="ex. Fromage frais nature" required />
       <div className="row">

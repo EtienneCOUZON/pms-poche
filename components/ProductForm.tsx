@@ -51,15 +51,15 @@ function AnalysisRow({ a }: { a?: RecipeAnalysis }) {
 }
 
 /** Fiche produit, diagramme, points critiques à contrôler, analyses : enregistrés ensemble */
-export default function ProductForm({ r, checks = [], analyses = [], diagram = null, template = [], first, submit }: {
-  r?: RecipeRow; checks?: Check[]; analyses?: RecipeAnalysis[]; diagram?: Step[] | null; template?: string[]; first?: boolean; submit: string;
+export default function ProductForm({ r, checks = [], analyses = [], diagram = null, template = [], first, prefill, submit }: {
+  r?: RecipeRow; checks?: Check[]; analyses?: RecipeAnalysis[]; diagram?: Step[] | null; template?: string[]; first?: boolean; prefill?: boolean; submit: string;
 }) {
   return (
     <form action={saveRecipe}>
       {first && <input type="hidden" name="first" value="1" />}
       <section className="card">
         <h2>Fiche produit</h2>
-        <RecipeFields r={r} />
+        <RecipeFields r={r} prefill={prefill} first={first} />
       </section>
 
       <section className="card">
