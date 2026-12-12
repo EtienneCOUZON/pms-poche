@@ -43,12 +43,13 @@ export default async function Plan({ searchParams }: { searchParams: Msg }) {
     "SELECT farm_name, description, statut, filieres FROM users WHERE id = ?",
     [s.uid],
   ))!;
-  const [eq, cl, mt, nu, an, rec] = await Promise.all([
+  const [eq, cl, mt, nu, an, au, rec] = await Promise.all([
     count("SELECT COUNT(*) AS n FROM equipment WHERE user_id = ? AND archived = 0", s.uid),
     count("SELECT COUNT(*) AS n FROM cleaning_plan WHERE user_id = ? AND archived = 0", s.uid),
     count("SELECT COUNT(*) AS n FROM controls WHERE user_id = ? AND archived = 0 AND kind = 'maintenance'", s.uid),
     count("SELECT COUNT(*) AS n FROM controls WHERE user_id = ? AND archived = 0 AND kind = 'nuisibles'", s.uid),
     count("SELECT COUNT(*) AS n FROM analysis_plan WHERE user_id = ? AND archived = 0", s.uid),
+    count("SELECT COUNT(*) AS n FROM controls WHERE user_id = ? AND archived = 0 AND kind = 'autre'", s.uid),
     count("SELECT COUNT(*) AS n FROM recipes WHERE user_id = ? AND archived = 0", s.uid),
   ]);
   // Démarches avant de vendre : selon le statut actuel (créées au premier affichage, cochées ensuite)
@@ -119,6 +120,7 @@ export default async function Plan({ searchParams }: { searchParams: Msg }) {
           <Suivi href="/plan/nettoyage" t="Plan de nettoyage et désinfection" n={cl} />
           <Suivi href="/plan/nuisibles" t="Plan de gestion des nuisibles" n={nu} />
           <Suivi href="/plan/analyses" t="Plan de contrôle et d'analyse" n={an} />
+          <Suivi href="/plan/autres" t="Autre" n={au} />
         </ul>
       </section>
 
