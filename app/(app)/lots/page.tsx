@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { all } from "@/lib/db";
 import { fr } from "@/lib/dates";
 import { Flash } from "@/components/ui";
+import { pendingPoints } from "@/lib/points";
 
 type Lot = {
   id: number; code: string; name: string; made_on: string; dlc: string; quantity: string; sales: number; cancelled_at: string | null;
@@ -32,6 +33,7 @@ export default async function Lots({ searchParams }: { searchParams: Promise<{ q
     [s.uid, q, like, like, like, like, like, like],
   );
 
+  const pending = await pendingPoints(s.uid);
   const shown = q || filt === "tous" ? lots : filt === "bloques" ? lots.filter((l) => l.blocked) : lots.filter((l) => !l.cancelled_at && !l.blocked && (l.stock === null || l.stock > 0));
 
   return (
@@ -76,6 +78,24 @@ export default async function Lots({ searchParams }: { searchParams: Promise<{ q
               </li>
             ))}
           </ul>
+        )}
+      </section>
+      <section className="card">
+        <h2>Les enregistrements points critiques en cours</h2>
+        {pending.length === 0 ? (
+          <p className="meta">Aucun : tous les lots récents ont leurs points critiques enregistrés.</p>
+        ) : (
+          <div className="rl-list">
+            {pending.map((l) => (
+              <Link key={l.batch_id} href={`/recettes/${l.recipe_id}/points#lot-${l.batch_id}`} className="rl todo">
+                <span className="tx">
+                  <b>{l.recipe} · lot {l.code}</b>
+                  <span className="meta">{l.points.map((p) => p.name).join(", ")} · {l.done} sur {l.total} enregistré{l.done > 1 ? "s" : ""}</span>
+                </span>
+                <svg className="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              </Link>
+            ))}
+          </div>
         )}
       </section>
       <Link href="/ventes" className="btn ghost">Ventes et clients</Link>

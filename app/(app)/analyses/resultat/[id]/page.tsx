@@ -34,7 +34,7 @@ export default async function Resultat({ params, searchParams }: { params: Promi
       <Flash {...m} />
 
       <section className="card soft">
-        <AnalysisSummary p={{ target_kind: p?.target_kind ?? "", every_months: p?.every_months ?? 0, germs: sm.germs, lab: sm.lab, description: p?.description ?? "" }} />
+        <AnalysisSummary p={{ target_kind: p?.target_kind ?? "", every_months: p?.every_months ?? 0, germs: sm.germs, lab: sm.lab, description: p?.description ?? "", recipe: p?.recipe ?? null }} />
         <p className="meta" style={{ margin: "8px 0 0" }}>Prélèvements terminés le {fr(sm.sent_on)}</p>
       </section>
 

@@ -9,13 +9,26 @@ import { analysesDue } from "@/lib/tasks";
  * Une analyse sans prélèvement défini compte un seul prélèvement, à son nom.
  */
 
-export type PlanInfo = { id: number; label: string; description: string; target_kind: string; germs: string; every_months: number; lab: string };
+export type PlanInfo = {
+  id: number; label: string; description: string; target_kind: string; germs: string; every_months: number; lab: string;
+  recipe_id: number | null; recipe: string | null;
+};
+
+/** Catégories d'analyse : produit, surface, vérification de la DLC (un lot analysé à sa date limite) */
+export const KIND_LABEL: Record<string, string> = { produit: "Produit", surface: "Surface", dlc: "Vérification de la DLC" };
+export const kindOf = (k: string) => (k === "surface" || k === "dlc" ? k : "produit");
 export type Point = { id: number | null; label: string; description: string };
-export type PointDone = { id: number; point_id: number | null; label: string; done: number; comment: string; author: string; created_at: string };
+export type PointDone = {
+  id: number; point_id: number | null; label: string; done: number; comment: string; author: string; created_at: string; lot: string | null;
+};
 export type Run = { id: number; plan_id: number | null; target: string; germs: string; lab: string; sent_on: string; status: string; notes: string };
 
 export async function planInfo(uid: number, planId: number) {
-  return one<PlanInfo>("SELECT id, label, description, target_kind, germs, every_months, lab FROM analysis_plan WHERE id = ? AND user_id = ?", [planId, uid]);
+  return one<PlanInfo>(
+    `SELECT p.id, p.label, p.description, p.target_kind, p.germs, p.every_months, p.lab, p.recipe_id, r.name AS recipe
+     FROM analysis_plan p LEFT JOIN recipes r ON r.id = p.recipe_id WHERE p.id = ? AND p.user_id = ?`,
+    [planId, uid],
+  );
 }
 
 /** Prélèvements à faire pour une analyse (un seul, au nom de l'analyse, s'il n'y en a aucun de défini) */
@@ -33,7 +46,11 @@ export async function openRun(uid: number, planId: number) {
 }
 
 export async function runPoints(uid: number, sampleId: number) {
-  return all<PointDone>("SELECT id, point_id, label, done, comment, author, created_at FROM sample_points WHERE user_id = ? AND sample_id = ? ORDER BY id", [uid, sampleId]);
+  return all<PointDone>(
+    `SELECT sp.id, sp.point_id, sp.label, sp.done, sp.comment, sp.author, sp.created_at, b.code AS lot
+     FROM sample_points sp LEFT JOIN batches b ON b.id = sp.batch_id WHERE sp.user_id = ? AND sp.sample_id = ? ORDER BY sp.id`,
+    [uid, sampleId],
+  );
 }
 
 /** Un prélèvement est-il déjà validé dans la série ? */

@@ -1,16 +1,28 @@
 import { ALLERGENS } from "@/lib/ref";
+import { DLC_WARNING, RECIPE_TYPES, typeOf } from "@/lib/recipe-types";
 
 export type RecipeRow = {
   id?: number; name?: string; code?: string; ingredients?: string; allergens?: string; dlc_days?: number; dlc_type?: string;
-  storage?: string; net_weight?: string; raw_milk?: number;
+  storage?: string; net_weight?: string; raw_milk?: number; category?: string;
 };
 
 /** Champs d'une recette (création et modification) */
 export default function RecipeFields({ r = {} }: { r?: RecipeRow }) {
   const al = (r.allergens ?? "").split(",");
+  const t = typeOf(r.category);
+  const groups = [...new Set(RECIPE_TYPES.map((x) => x.group))];
   return (
     <>
       {r.id && <input type="hidden" name="id" value={r.id} />}
+      <label htmlFor="category">Type de recette</label>
+      <select id="category" name="category" defaultValue={r.category ?? ""}>
+        <option value="">Non précisé</option>
+        {groups.map((g) => (
+          <optgroup key={g} label={g}>
+            {RECIPE_TYPES.filter((x) => x.group === g).map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+          </optgroup>
+        ))}
+      </select>
       <label htmlFor="name">Nom du produit</label>
       <input id="name" name="name" defaultValue={r.name} placeholder="ex. Fromage frais nature" required />
       <div className="row">
@@ -25,7 +37,7 @@ export default function RecipeFields({ r = {} }: { r?: RecipeRow }) {
       </div>
       <div className="row">
         <div>
-          <label htmlFor="dlc_days">Durée de vie (jours)</label>
+          <label htmlFor="dlc_days">Durée de vie (jours) <span className="star">*</span></label>
           <input id="dlc_days" name="dlc_days" type="number" min={0} max={3650} defaultValue={r.dlc_days ?? 7} required />
         </div>
         <div>
@@ -36,6 +48,7 @@ export default function RecipeFields({ r = {} }: { r?: RecipeRow }) {
           </select>
         </div>
       </div>
+      <p className="dlcwarn"><span className="star">*</span> {DLC_WARNING}{t ? ` ${t.ref}` : ""}</p>
       <label htmlFor="ingredients">Ingrédients, dans l&apos;ordre de l&apos;étiquette</label>
       <textarea id="ingredients" name="ingredients" defaultValue={r.ingredients} placeholder="ex. Lait de brebis entier, ferments lactiques, présure, sel" />
       <label>Allergènes présents (mis en gras sur l&apos;étiquette)</label>

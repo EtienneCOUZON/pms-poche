@@ -105,13 +105,14 @@ export default async function Fabrication({ searchParams }: { searchParams: Prom
 
         {checks.length > 0 && (
           <section className="card">
-            <h2>Points à surveiller</h2>
+            <h2>Points critiques</h2>
+            <p className="meta" style={{ marginTop: -4 }}>Saisissez ceux déjà mesurés ; les autres s&apos;enregistreront depuis la fiche produit.</p>
             {checks.map((c) => (
               <div key={c.id}>
                 <label htmlFor={`check_${c.id}`}>
                   {c.name} {c.unit && `(${c.unit})`} {lim(c) && <span style={{ fontWeight: 500 }}>· {lim(c)}</span>}
                 </label>
-                <input id={`check_${c.id}`} name={`check_${c.id}`} inputMode="decimal" required />
+                <input id={`check_${c.id}`} name={`check_${c.id}`} inputMode="decimal" />
               </div>
             ))}
             <label htmlFor="action">Si une valeur est hors limites : action corrective et devenir du lot</label>

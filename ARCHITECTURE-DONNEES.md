@@ -28,6 +28,12 @@ erDiagram
   samples ||--o{ sample_points : "prélèvements validés"
   samples ||--o{ analyses : "résultats par germe"
   recipes ||--o{ recipe_checks : "points critiques"
+  recipes ||--o| recipe_diagrams : "diagramme (facultatif)"
+  recipe_diagrams ||--o{ diagram_steps : "étapes"
+  recipes ||--o{ analysis_plan : "analyses produit et DLC"
+  recipe_checks ||--o{ batch_checks : "enregistrements"
+  batches ||--o{ batch_checks : "enregistrements"
+  batches ||--o{ sample_points : "lot prélevé"
   recipes ||--o{ batches : "lots"
   suppliers ||--o{ receptions : "entrées"
   receptions ||--o{ batch_inputs : "entre dans"
@@ -65,12 +71,16 @@ Le **profil** (« Petit atelier fromager en remise directe ») n'est pas stocké
 | **`instruments`** | Thermomètres, pH-mètre : `kind`, `tolerance`, `frequency`, `equipment_id` (thermomètre d'une enceinte), `status` (`ok`/`a_regler`), **`description`** | nouvelle |
 | **`analysis_plan`** | « Analyse mensuelle » : `label`, `target_kind`, `germs`, `per_month`, `lab`, **`every_months`** (1 = chaque mois, 3 = trimestriel…), **`description`** | nouvelle |
 | **`analysis_points`** | Prélèvements d'une analyse du plan (ex. siphon, plan de travail) : `plan_id`, `label`, `description`, `archived`. Sans prélèvement défini, l'analyse en compte un seul, à son nom | nouvelle |
-| **`sample_points`** | Prélèvement validé dans une série : `sample_id`, `point_id`, `label`, `done` (fait ou non), `comment`, `author`. La série (`samples`) est « prelevement » tant qu'il en reste, puis « attente » (résultat attendu), puis « rendu » (+ `samples.notes`) | nouvelle |
+| **`sample_points`** | Prélèvement validé dans une série : `sample_id`, `point_id`, `label`, `done` (fait ou non), `comment`, `author`, `batch_id` (lot prélevé, analyse produit ou DLC). La série (`samples`) est « prelevement » tant qu'il en reste, puis « attente » (résultat attendu), puis « rendu » (+ `samples.notes`) | nouvelle |
 | **`controls`** | Plans de maintenance, de gestion des nuisibles et autres contrôles : `kind` (`maintenance`/`nuisibles`/`autre`), `label`, `frequency` (`jour`…`an`, `date` = une seule fois), `next_on` (date de passage, avancée à chaque relevé), `notes` (prestataire) | nouvelle |
 | **`setup_steps`** | Démarches avant de vendre (déclarations, cerfa, dossier d'agrément), selon le statut (`demarchesFor`, `lib/onboarding.ts`), cochées dans « Mon plan » : `step_key` (`d_…`), `label`, `hint`, `status` (`todo`/`done`). Les anciennes étapes restent en base, non affichées | nouvelle |
 | **`team_members`** | Prénom + rôle : alimente la liste « Fait par » | nouvelle |
-| `recipes` | Fiche produit : ingrédients, 14 allergènes (`allergens`), DLC/DDM, poids, `raw_milk` | · |
-| `recipe_checks` | Points critiques d'un produit (mini, maxi, unité) | · |
+| `recipes` | Fiche produit : `category` (type de recette, `lib/recipe-types.ts` : durée de vie estimée, points critiques, analyses et étapes proposés), ingrédients, 14 allergènes (`allergens`), DLC/DDM, poids, `raw_milk` | + `category` |
+| `recipe_checks` | Points critiques d'un produit (mini, maxi, unité, `action` si hors limites, `created_at`), même sans diagramme. Gardent leur id d'une modification à l'autre | + `action`, `created_at` |
+| **`recipe_diagrams`** | Diagramme de fabrication d'une recette (0 ou 1) | nouvelle |
+| **`diagram_steps`** | Étapes du diagramme dans l'ordre : `position`, `label`, `detail` (paramètres), `critical` (point critique) | nouvelle |
+| `batch_checks` | Enregistrement d'un point critique sur un lot : `check_id`, valeur, `conform`, `action`, `author`, `created_at`. Un lot récent (30 jours) dont un point manque est « en cours » (`lib/points.ts`) | + `check_id`, `action`, `author`, `created_at` |
+| `analysis_plan` | Analyse du plan : `target_kind` produit, surface ou `dlc` (vérification de la DLC), fréquence, `recipe_id` (produit concerné, facultatif) | + `recipe_id` |
 | `suppliers` | Fournisseurs + statut sanitaire | **`kind`** (`interne` = « Lait de la ferme ») |
 | `clients` | Clients pros + `distance_km` (alerte > 80 km) | · |
 
@@ -130,5 +140,6 @@ Les températures, nettoyages et contrôles visuels se notent sans réseau : le 
 | Fiche lot (bilan) | `/lots/[id]` | `batches`, `stock_moves`, `sales`, `batch_inputs`, `batch_checks` |
 | Étiquettes / Planche A4 | `/etiquettes`, `/etiquette/[id]` | inchangé |
 | Mon plan (Mon atelier, Plan de suivi, Fiche produit, volets hygiène / HACCP / traçabilité), Équipe | `/plan`, `/plan/equipe` | comptages + `team_members` |
-| Fiches produits : liste, création (`/recettes/nouvelle`, `?premiere=1` après le démarrage → retour sur « Mes relevés »), modification (`/recettes/[id]`) : fiche puis points à surveiller, enregistrés ensemble | `/recettes` | `recipes`, `recipe_checks` (remplacés à chaque enregistrement) |
+| Fiches produits : liste, création (`/recettes/nouvelle` : type de recette puis fiche préremplie, `?premiere=1` après le démarrage → retour sur « Mes relevés »), modification (`/recettes/[id]`) : fiche, diagramme, points critiques et analyses, enregistrés ensemble | `/recettes` | `recipes`, `recipe_diagrams`, `diagram_steps`, `recipe_checks`, `analysis_plan` |
+| Enregistrements des points critiques d'un produit, lot par lot ; encadré « en cours » en bas de Mes lots | `/recettes/[id]/points`, `/lots` | `batch_checks` |
 | Non-conformités / Signaler | `/non-conformites` | `nonconformities` |

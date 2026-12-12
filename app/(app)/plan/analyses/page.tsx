@@ -4,14 +4,19 @@ import { addAnalysisPlan, addAnalysisPoint, archiveAnalysisPlan, archiveAnalysis
 import { all } from "@/lib/db";
 import { analysesDue } from "@/lib/tasks";
 import { EVERY_LABEL } from "@/lib/onboarding";
+import { kindOf } from "@/lib/analyses";
 import { Back, Flash, type Msg } from "@/components/ui";
 
 const KINDS = [
   { key: "produit", title: "Produits" },
   { key: "surface", title: "Surfaces" },
+  { key: "dlc", title: "Vérification de la DLC" },
 ] as const;
 
-/** Plan de contrôle et d'analyse : analyses de produits et de surfaces, chacune avec sa fréquence et ses prélèvements */
+/**
+ * Plan de contrôle et d'analyse : analyses de produits, de surfaces et vérifications de la DLC,
+ * chacune avec sa fréquence et ses prélèvements. Une analyse produit ou DLC peut être rattachée à un produit (aussi depuis sa fiche).
+ */
 export default async function PlanAnalyses({ searchParams }: { searchParams: Msg }) {
   const s = await requireUser();
   const m = await searchParams;
@@ -20,6 +25,13 @@ export default async function PlanAnalyses({ searchParams }: { searchParams: Msg
     "SELECT id, plan_id, label, description FROM analysis_points WHERE user_id = ? AND archived = 0 ORDER BY id",
     [s.uid],
   );
+  const [recipes, links] = await Promise.all([
+    all<{ id: number; name: string }>("SELECT id, name FROM recipes WHERE user_id = ? AND archived = 0 ORDER BY name", [s.uid]),
+    all<{ id: number; recipe_id: number; name: string }>(
+      "SELECT p.id, p.recipe_id, r.name FROM analysis_plan p JOIN recipes r ON r.id = p.recipe_id WHERE p.user_id = ? AND p.archived = 0",
+      [s.uid],
+    ),
+  ]);
   const ret = "/plan/analyses";
   return (
     <>
@@ -28,7 +40,7 @@ export default async function PlanAnalyses({ searchParams }: { searchParams: Msg
       <Flash {...m} />
 
       {KINDS.map((k) => {
-        const rows = due.filter((d) => (d.target_kind === "surface" ? "surface" : "produit") === k.key);
+        const rows = due.filter((d) => kindOf(d.target_kind) === k.key);
         return (
           <section key={k.key} className="card">
             <h2>{k.title}</h2>
@@ -36,10 +48,14 @@ export default async function PlanAnalyses({ searchParams }: { searchParams: Msg
               <div>
                 {rows.map((d) => {
                   const pts = points.filter((p) => p.plan_id === d.id);
+                  const rec = links.find((x) => x.id === d.id);
                   return (
                     <div key={d.id} className="an-item" id={`a-${d.id}`}>
                       <b>{d.label}</b>
-                      <div className="meta">{EVERY_LABEL[Number(d.every_months)] ?? "Chaque mois"}{d.description ? ` · ${d.description}` : ""}</div>
+                      <div className="meta">
+                        {rec && <><Link href={`/recettes/${rec.recipe_id}`}>{rec.name}</Link> · </>}
+                        {EVERY_LABEL[Number(d.every_months)] ?? "Chaque mois"}{d.description ? ` · ${d.description}` : ""}
+                      </div>
                       <div className="an-pts">
                         <span className="an-h">Prélèvements</span>
                         {pts.length === 0 && <p className="meta" style={{ margin: "2px 0 6px" }}>Aucun : un seul prélèvement, au nom de l&apos;analyse.</p>}
@@ -83,7 +99,17 @@ export default async function PlanAnalyses({ searchParams }: { searchParams: Msg
           <select id="a-kind" name="target_kind" defaultValue="produit">
             <option value="produit">Produit</option>
             <option value="surface">Surface</option>
+            <option value="dlc">Vérification de la DLC</option>
           </select>
+          {recipes.length > 0 && (
+            <div className="recfield">
+              <label htmlFor="a-rec">Produit concerné</label>
+              <select id="a-rec" name="recipe_id" defaultValue="">
+                <option value="">Tous les produits</option>
+                {recipes.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+              </select>
+            </div>
+          )}
           <label htmlFor="a-label">Intitulé</label>
           <input id="a-label" name="label" placeholder="ex. Fromages frais, ou Plans de travail" required />
           <label htmlFor="a-every">Fréquence</label>

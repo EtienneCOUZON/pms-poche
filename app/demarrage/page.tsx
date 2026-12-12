@@ -60,9 +60,10 @@ function AnRow({ label = "", kind = "produit", germs = "", every = 1, desc = "" 
   return (
     <>
       <label style={{ margin: "0 40px 0 0" }}>Catégorie
-        <select name="an_kind" defaultValue={kind === "surface" ? "surface" : "produit"}>
+        <select name="an_kind" defaultValue={kind === "surface" || kind === "dlc" ? kind : "produit"}>
           <option value="produit">Produit</option>
           <option value="surface">Surface</option>
+          <option value="dlc">Vérification de la DLC</option>
         </select>
       </label>
       <input type="hidden" name="an_germs" value={germs} />

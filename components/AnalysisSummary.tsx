@@ -1,11 +1,12 @@
 import { fr } from "@/lib/dates";
 import { EVERY_LABEL } from "@/lib/onboarding";
-import type { PlanInfo, PointDone } from "@/lib/analyses";
+import { KIND_LABEL, kindOf, type PlanInfo, type PointDone } from "@/lib/analyses";
 
 /** Résumé d'une analyse du plan, en lecture seule */
-export function AnalysisSummary({ p }: { p: Pick<PlanInfo, "target_kind" | "every_months" | "germs" | "description" | "lab"> }) {
+export function AnalysisSummary({ p }: { p: Pick<PlanInfo, "target_kind" | "every_months" | "germs" | "description" | "lab"> & { recipe?: string | null } }) {
   const rows: [string, string][] = [
-    ["Catégorie", p.target_kind === "surface" ? "Surface" : "Produit"],
+    ["Catégorie", KIND_LABEL[kindOf(p.target_kind)]],
+    ["Produit", p.recipe ?? ""],
     ["Fréquence", EVERY_LABEL[Number(p.every_months)] ?? "Chaque mois"],
     ["Germes recherchés", p.germs],
     ["Laboratoire", p.lab],
@@ -29,7 +30,7 @@ export function DonePoints({ pts }: { pts: PointDone[] }) {
           <span className="mk" aria-hidden="true">{d.done ? "✓" : "✗"}</span>
           <span>
             <b>{d.label}</b>
-            <small>{d.done ? "Fait" : "Non fait"} le {fr(d.created_at.slice(0, 10))} à {d.created_at.slice(11, 16)}{d.author ? ` · ${d.author}` : ""}{d.comment ? ` · ${d.comment}` : ""}</small>
+            <small>{d.lot ? `Lot ${d.lot} · ` : ""}{d.done ? "Fait" : "Non fait"} le {fr(d.created_at.slice(0, 10))} à {d.created_at.slice(11, 16)}{d.author ? ` · ${d.author}` : ""}{d.comment ? ` · ${d.comment}` : ""}</small>
           </span>
         </li>
       ))}

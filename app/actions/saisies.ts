@@ -9,6 +9,7 @@ import { openNC } from "@/lib/nc";
 import { ALLERGENS, CANCEL_REASONS, DECISIONS, FATES, FREQUENCES, NC_CATEGORIES } from "@/lib/ref";
 import { LEVEL_TEXT, ncLevel, setNcBatches } from "@/lib/nc";
 import { recordFromFields, type Result } from "@/lib/releves";
+import { typeOf } from "@/lib/recipe-types";
 
 const done = (path: string, ok: string): never => {
   revalidatePath("/", "layout");
@@ -96,52 +97,126 @@ function recipeFields(f: FormData) {
 }
 
 /**
- * Fiche produit et ses points à surveiller, enregistrés ensemble (création ou modification).
- * Les points sont remplacés : les lots déjà fabriqués gardent leurs valeurs (copiées dans batch_checks).
+ * Fiche produit, diagramme, points critiques et analyses, enregistrés ensemble (création ou modification).
+ * Points critiques et analyses gardent leur identifiant d'une modification à l'autre (les enregistrements des lots y restent liés) ;
+ * les lots déjà fabriqués gardent leurs valeurs (copiées dans batch_checks).
  * Première fiche après le démarrage (first) : retour sur « Mes relevés ».
  */
 export async function saveRecipe(f: FormData) {
   const s = await requireUser();
   const id = Number(txt(f, "id")) || 0;
   const first = txt(f, "first") === "1";
-  const form = id ? `/recettes/${id}` : `/recettes/nouvelle${first ? "?premiere=1" : ""}`;
+  const category = typeOf(txt(f, "category"))?.key ?? "";
+  const form = id ? `/recettes/${id}` : `/recettes/nouvelle?type=${category || "autre"}${first ? "&premiere=1" : ""}`;
   const r = recipeFields(f);
   if (!r.name) go(form, { erreur: "Donnez un nom au produit." });
 
-  // Points à surveiller : colonnes aux noms répétés, dans l'ordre
   const col = (k: string) => f.getAll(k).map((v) => String(v).trim());
   const dec = (v: string | undefined) => {
     const n = Number(String(v ?? "").replace(",", "."));
     return v && Number.isFinite(n) ? n : null;
   };
-  const units = col("chk_unit"), mins = col("chk_min"), maxs = col("chk_max");
+  // Points critiques : colonnes aux noms répétés, dans l'ordre
+  const cIds = col("chk_id"), units = col("chk_unit"), mins = col("chk_min"), maxs = col("chk_max"), acts = col("chk_action");
   const checks = col("chk_name")
-    .map((name, i) => ({ name, unit: units[i] ?? "", min: dec(mins[i]), max: dec(maxs[i]) }))
+    .map((name, i) => ({ id: Number(cIds[i]) || 0, name, unit: units[i] ?? "", min: dec(mins[i]), max: dec(maxs[i]), action: acts[i] ?? "" }))
     .filter((c) => c.name)
     .slice(0, 30);
   const bad = checks.find((c) => c.min !== null && c.max !== null && c.min > c.max);
   if (bad) go(form, { erreur: `« ${bad.name} » : le mini doit être inférieur au maxi.` });
+  // Analyses rattachées au produit
+  const aIds = col("an_id"), aKinds = col("an_kind"), aEvery = col("an_every"), aGerms = col("an_germs");
+  const analyses = col("an_label")
+    .map((label, i) => ({
+      id: Number(aIds[i]) || 0,
+      label,
+      kind: aKinds[i] === "dlc" ? "dlc" : "produit",
+      every: [1, 2, 3, 6, 12].includes(Number(aEvery[i])) ? Number(aEvery[i]) : 3,
+      germs: aGerms[i] ?? "",
+    }))
+    .filter((a) => a.label)
+    .slice(0, 10);
+  // Diagramme : JSON des étapes, vide = pas de diagramme
+  let steps: { label: string; detail: string; critical: boolean }[] | null = null;
+  try {
+    const raw = txt(f, "diagram");
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) {
+        steps = arr
+          .map((x) => ({ label: String(x?.label ?? "").trim().slice(0, 120), detail: String(x?.detail ?? "").trim().slice(0, 200), critical: !!x?.critical }))
+          .filter((x) => x.label)
+          .slice(0, 40);
+      }
+    }
+  } catch {
+    steps = null;
+  }
 
   let rid = id;
   if (id) {
     const own = await one("SELECT id FROM recipes WHERE id = ? AND user_id = ?", [id, s.uid]);
     if (!own) go("/recettes", { erreur: "Fiche introuvable." });
     await run(
-      `UPDATE recipes SET name = ?, code = ?, ingredients = ?, allergens = ?, dlc_days = ?, dlc_type = ?, storage = ?, net_weight = ?, raw_milk = ?
+      `UPDATE recipes SET name = ?, code = ?, ingredients = ?, allergens = ?, dlc_days = ?, dlc_type = ?, storage = ?, net_weight = ?, raw_milk = ?, category = ?
        WHERE id = ? AND user_id = ?`,
-      [r.name, r.code, r.ingredients, r.allergens, r.dlc_days, r.dlc_type, r.storage, r.net_weight, r.raw_milk, id, s.uid],
+      [r.name, r.code, r.ingredients, r.allergens, r.dlc_days, r.dlc_type, r.storage, r.net_weight, r.raw_milk, category, id, s.uid],
     );
   } else {
     const res = await run(
-      `INSERT INTO recipes (user_id, name, code, ingredients, allergens, dlc_days, dlc_type, storage, net_weight, raw_milk)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [s.uid, r.name, r.code, r.ingredients, r.allergens, r.dlc_days, r.dlc_type, r.storage, r.net_weight, r.raw_milk],
+      `INSERT INTO recipes (user_id, name, code, ingredients, allergens, dlc_days, dlc_type, storage, net_weight, raw_milk, category)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [s.uid, r.name, r.code, r.ingredients, r.allergens, r.dlc_days, r.dlc_type, r.storage, r.net_weight, r.raw_milk, category],
     );
     rid = Number(res.lastInsertRowid);
   }
-  await run("DELETE FROM recipe_checks WHERE recipe_id = ? AND user_id = ?", [rid, s.uid]);
+
+  // Points critiques : mis à jour, ajoutés, retirés
+  const oldC = await all<{ id: number }>("SELECT id FROM recipe_checks WHERE recipe_id = ? AND user_id = ?", [rid, s.uid]);
+  const keepC = new Set<number>();
   for (const c of checks) {
-    await run("INSERT INTO recipe_checks (user_id, recipe_id, name, unit, min_val, max_val) VALUES (?, ?, ?, ?, ?, ?)", [s.uid, rid, c.name, c.unit, c.min, c.max]);
+    if (c.id && oldC.some((o) => o.id === c.id)) {
+      keepC.add(c.id);
+      await run("UPDATE recipe_checks SET name = ?, unit = ?, min_val = ?, max_val = ?, action = ? WHERE id = ? AND user_id = ?", [c.name, c.unit, c.min, c.max, c.action, c.id, s.uid]);
+    } else {
+      await run("INSERT INTO recipe_checks (user_id, recipe_id, name, unit, min_val, max_val, action, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
+        s.uid, rid, c.name, c.unit, c.min, c.max, c.action, nowStamp(),
+      ]);
+    }
+  }
+  for (const o of oldC) if (!keepC.has(o.id)) await run("DELETE FROM recipe_checks WHERE id = ? AND user_id = ?", [o.id, s.uid]);
+
+  // Analyses du produit : dans le plan de contrôle et d'analyse, rattachées à la recette
+  const oldA = await all<{ id: number }>("SELECT id FROM analysis_plan WHERE recipe_id = ? AND user_id = ? AND archived = 0", [rid, s.uid]);
+  const keepA = new Set<number>();
+  for (const a of analyses) {
+    if (a.id && oldA.some((o) => o.id === a.id)) {
+      keepA.add(a.id);
+      await run("UPDATE analysis_plan SET label = ?, target_kind = ?, every_months = ?, germs = ? WHERE id = ? AND user_id = ?", [a.label, a.kind, a.every, a.germs, a.id, s.uid]);
+    } else {
+      await run("INSERT INTO analysis_plan (user_id, label, target_kind, germs, per_month, every_months, recipe_id) VALUES (?, ?, ?, ?, 1, ?, ?)", [
+        s.uid, a.label, a.kind, a.germs, a.every, rid,
+      ]);
+    }
+  }
+  for (const o of oldA) if (!keepA.has(o.id)) await run("UPDATE analysis_plan SET archived = 1 WHERE id = ? AND user_id = ?", [o.id, s.uid]);
+
+  // Diagramme : remplacé en entier
+  const dg = await one<{ id: number }>("SELECT id FROM recipe_diagrams WHERE recipe_id = ? AND user_id = ?", [rid, s.uid]);
+  if (dg) await run("DELETE FROM diagram_steps WHERE diagram_id = ? AND user_id = ?", [dg.id, s.uid]);
+  if (!steps || steps.length === 0) {
+    if (dg) await run("DELETE FROM recipe_diagrams WHERE id = ? AND user_id = ?", [dg.id, s.uid]);
+  } else {
+    let did = dg?.id;
+    if (!did) {
+      const res = await run("INSERT INTO recipe_diagrams (user_id, recipe_id, created_at) VALUES (?, ?, ?)", [s.uid, rid, nowStamp()]);
+      did = Number(res.lastInsertRowid);
+    }
+    for (const [i, st] of steps.entries()) {
+      await run("INSERT INTO diagram_steps (user_id, diagram_id, position, label, detail, critical) VALUES (?, ?, ?, ?, ?, ?)", [
+        s.uid, did, i + 1, st.label, st.detail, st.critical ? 1 : 0,
+      ]);
+    }
   }
 
   if (first) done("/", `Fiche « ${r.name} » créée. Votre PMS est prêt.`);
@@ -152,6 +227,7 @@ export async function saveRecipe(f: FormData) {
 export async function archiveRecipe(f: FormData) {
   const s = await requireUser();
   await run("UPDATE recipes SET archived = 1 WHERE id = ? AND user_id = ?", [Number(txt(f, "id")), s.uid]);
+  await run("UPDATE analysis_plan SET archived = 1 WHERE recipe_id = ? AND user_id = ?", [Number(txt(f, "id")), s.uid]);
   done("/recettes", "Produit archivé.");
 }
 
@@ -169,14 +245,15 @@ export async function createBatch(f: FormData) {
     "SELECT id, name, unit, min_val, max_val FROM recipe_checks WHERE recipe_id = ? AND user_id = ? ORDER BY id",
     [recipe.id, s.uid],
   );
-  const values = checks.map((c) => {
+  // Points critiques : ceux déjà mesurés sont enregistrés tout de suite, les autres le seront depuis la fiche produit
+  const values = checks.filter((c) => txt(f, `check_${c.id}`) !== "").map((c) => {
     const v = numOrNull(f, `check_${c.id}`);
     const conform = v !== null && (c.min_val === null || v >= Number(c.min_val)) && (c.max_val === null || v <= Number(c.max_val));
     return { c, v, conform };
   });
   const back = `/fabrication?recette=${recipe.id}`;
   const missing = values.find((x) => x.v === null);
-  if (missing) go(back, { erreur: `Saisissez la valeur de « ${missing.c.name} ».` });
+  if (missing) go(back, { erreur: `« ${missing.c.name} » : saisissez un nombre.` });
   const bad = values.filter((x) => !x.conform);
   const action = txt(f, "action");
   if (bad.length && !action) {
@@ -211,8 +288,9 @@ export async function createBatch(f: FormData) {
   }
   for (const x of values) {
     await run(
-      "INSERT INTO batch_checks (user_id, batch_id, name, unit, min_val, max_val, value, conform) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-      [s.uid, batchId, x.c.name, x.c.unit, x.c.min_val, x.c.max_val, x.v, x.conform ? 1 : 0],
+      `INSERT INTO batch_checks (user_id, batch_id, check_id, name, unit, min_val, max_val, value, conform, action, author, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [s.uid, batchId, x.c.id, x.c.name, x.c.unit, x.c.min_val, x.c.max_val, x.v, x.conform ? 1 : 0, x.conform ? "" : action, author, nowStamp()],
     );
   }
   if (bad.length) {
@@ -227,7 +305,59 @@ export async function createBatch(f: FormData) {
       level: 1,
     });
   }
-  done(`/lots/${batchId}`, `Lot ${code} créé.${bad.length ? " Une non-conformité a été ouverte." : ""}`);
+  const left = checks.length - values.length;
+  done(
+    `/lots/${batchId}`,
+    `Lot ${code} créé.${bad.length ? " Une non-conformité a été ouverte." : ""}${left ? ` ${left} point${left > 1 ? "s" : ""} critique${left > 1 ? "s" : ""} à enregistrer depuis la fiche produit.` : ""}`,
+  );
+}
+
+/**
+ * Enregistrement d'un point critique sur un lot, depuis la fiche produit.
+ * Hors limites : action corrective obligatoire et non-conformité ouverte sur le lot.
+ */
+export async function recordCriticalPoint(f: FormData) {
+  const s = await requireUser();
+  const ret = back(f, "/lots");
+  const c = await one<{ id: number; recipe_id: number; name: string; unit: string; min_val: number | null; max_val: number | null }>(
+    "SELECT id, recipe_id, name, unit, min_val, max_val FROM recipe_checks WHERE id = ? AND user_id = ?",
+    [Number(txt(f, "check_id")), s.uid],
+  );
+  const b = await one<{ id: number; code: string; recipe_id: number; name: string }>(
+    "SELECT b.id, b.code, b.recipe_id, r.name FROM batches b JOIN recipes r ON r.id = b.recipe_id WHERE b.id = ? AND b.user_id = ? AND b.cancelled_at IS NULL",
+    [Number(txt(f, "batch_id")), s.uid],
+  );
+  if (!c || !b || c.recipe_id !== b.recipe_id) go(ret, { erreur: "Lot ou point critique introuvable." });
+  const point = c!, lot = b!;
+  const v = numOrNull(f, "value");
+  if (v === null) go(ret, { erreur: `« ${point.name} » : saisissez la valeur mesurée.` });
+  const value = v!;
+  const already = await one("SELECT id FROM batch_checks WHERE batch_id = ? AND check_id = ? AND user_id = ?", [lot.id, point.id, s.uid]);
+  if (already) go(ret, { erreur: `« ${point.name} » est déjà enregistré pour le lot ${lot.code}.` });
+  const conform = (point.min_val === null || value >= Number(point.min_val)) && (point.max_val === null || value <= Number(point.max_val));
+  const action = txt(f, "action");
+  if (!conform && !action) {
+    go(ret, { erreur: `${point.name} : ${num(value)} ${point.unit} hors limites. Décrivez l'action corrective et le devenir du lot.` });
+  }
+  const author = txt(f, "author");
+  await run(
+    `INSERT INTO batch_checks (user_id, batch_id, check_id, name, unit, min_val, max_val, value, conform, action, author, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [s.uid, lot.id, point.id, point.name, point.unit, point.min_val, point.max_val, value, conform ? 1 : 0, conform ? "" : action, author, nowStamp()],
+  );
+  if (!conform) {
+    await openNC({
+      uid: s.uid,
+      source: "fabrication",
+      description: `Lot ${lot.code} (${lot.name}) : ${point.name} ${num(value)} ${point.unit} hors limites.`,
+      batchCodes: lot.code,
+      action,
+      author,
+      category: "fabrication",
+      level: 1,
+    });
+  }
+  done(ret, `${point.name} enregistré pour le lot ${lot.code}${conform ? " : conforme." : ". Une non-conformité a été ouverte."}`);
 }
 
 /* ---------------- Ventes ---------------- */

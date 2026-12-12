@@ -331,6 +331,23 @@ const SCHEMA = [
     author TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL
   )`,
+  // Diagramme de fabrication d'une recette (facultatif) et ses étapes, dans l'ordre
+  `CREATE TABLE IF NOT EXISTS recipe_diagrams (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    recipe_id INTEGER NOT NULL UNIQUE,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS diagram_steps (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    diagram_id INTEGER NOT NULL,
+    position INTEGER NOT NULL,
+    label TEXT NOT NULL,
+    detail TEXT NOT NULL DEFAULT '',
+    critical INTEGER NOT NULL DEFAULT 0
+  )`,
+  `CREATE INDEX IF NOT EXISTS i_diagram_steps ON diagram_steps(diagram_id, position)`,
   `CREATE INDEX IF NOT EXISTS i_analysis_points ON analysis_points(user_id, plan_id)`,
   `CREATE INDEX IF NOT EXISTS i_sample_points ON sample_points(sample_id)`,
 ];
@@ -385,6 +402,18 @@ const MIGRATIONS = [
   `ALTER TABLE analysis_plan ADD COLUMN description TEXT NOT NULL DEFAULT ''`,
   // Commentaire du résultat d'analyse ; statut « prelevement » = prélèvements en cours (puis « attente », puis « rendu »)
   `ALTER TABLE samples ADD COLUMN notes TEXT NOT NULL DEFAULT ''`,
+  // Recettes : type (valeurs proposées), points critiques datés (pour savoir quels lots les attendent) avec leur action corrective
+  `ALTER TABLE recipes ADD COLUMN category TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE recipe_checks ADD COLUMN action TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE recipe_checks ADD COLUMN created_at TEXT NOT NULL DEFAULT ''`,
+  // Enregistrement d'un point critique sur un lot : quel point, qui, quand, action menée si hors limites
+  `ALTER TABLE batch_checks ADD COLUMN check_id INTEGER`,
+  `ALTER TABLE batch_checks ADD COLUMN action TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE batch_checks ADD COLUMN author TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE batch_checks ADD COLUMN created_at TEXT NOT NULL DEFAULT ''`,
+  // Analyses : rattachées à une recette (analyse produit, vérification de la DLC) ; lot prélevé pour chaque prélèvement
+  `ALTER TABLE analysis_plan ADD COLUMN recipe_id INTEGER`,
+  `ALTER TABLE sample_points ADD COLUMN batch_id INTEGER`,
 ];
 
 /** Tables rattachées à un compte (colonne user_id) : effacées avec lui quand un administrateur supprime le compte */
@@ -393,6 +422,7 @@ export const USER_TABLES = [
   "equipment", "readings", "cleaning_plan", "cleanings", "daily_checks", "nonconformities", "nonconformity_batches",
   "analyses", "password_resets", "team_members", "instruments", "instrument_checks", "analysis_plan", "samples",
   "stock_moves", "setup_steps", "offline_receipts", "controls", "control_records", "analysis_points", "sample_points",
+  "recipe_diagrams", "diagram_steps",
 ] as const;
 
 export async function getDb(): Promise<Client> {

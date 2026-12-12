@@ -10,7 +10,7 @@ import { FILIERES, FREQUENCES, INSTRUMENT_KINDS, MOVE_KINDS, SELLS_TO, TEAM_SIZE
 import { getProfile } from "@/lib/profile";
 import { CONTROL_FREQ, PLAN_KINDS, type PlanKind } from "@/lib/controles";
 import { defaultsFor, suggestFlex, suggestStatut } from "@/lib/onboarding";
-import { isDone, openRun, planInfo, planPoints, runPoints, type Run } from "@/lib/analyses";
+import { isDone, openRun, planInfo, planPoints, runPoints, type Run, kindOf } from "@/lib/analyses";
 
 // Actions de l'évolution « maquette v2 » : démarrage, plan, instruments, prélèvements, mouvements de stock.
 // Mêmes règles que saisies.ts : date, heure et auteur automatiques, jamais de suppression (annulation avec motif).
@@ -113,7 +113,7 @@ export async function finishOnboarding(f: FormData) {
     const every = [1, 2, 3, 6, 12].includes(Number(anEvery[i])) ? Number(anEvery[i]) : 1;
     if (!(await one("SELECT id FROM analysis_plan WHERE user_id = ? AND label = ? AND archived = 0", [uid, label]))) {
       await run("INSERT INTO analysis_plan (user_id, label, target_kind, germs, per_month, every_months, description) VALUES (?, ?, ?, ?, 1, ?, ?)", [
-        uid, label, anKind[i] === "surface" ? "surface" : "produit", anGerms[i] ?? "", every, anDesc[i] ?? "",
+        uid, label, kindOf(anKind[i] ?? ""), anGerms[i] ?? "", every, anDesc[i] ?? "",
       ]);
     }
   }
@@ -213,8 +213,11 @@ export async function addAnalysisPlan(f: FormData) {
   if (!label) go(ret, { erreur: "Nommez l'analyse prévue." });
   const n = Math.max(1, Math.min(31, Math.round(numOrNull(f, "per_month") ?? 1)));
   const every = [1, 2, 3, 6, 12].includes(Number(txt(f, "every_months"))) ? Number(txt(f, "every_months")) : 1;
-  await run("INSERT INTO analysis_plan (user_id, label, target_kind, germs, per_month, lab, every_months, description) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
-    s.uid, label, txt(f, "target_kind") === "surface" ? "surface" : "produit", txt(f, "germs"), n, txt(f, "lab"), every, txt(f, "description"),
+  const kind = kindOf(txt(f, "target_kind"));
+  // Analyse produit ou vérification de la DLC : rattachée à un produit, au choix
+  const rec = kind === "surface" ? null : await one<{ id: number }>("SELECT id FROM recipes WHERE id = ? AND user_id = ? AND archived = 0", [Number(txt(f, "recipe_id")), s.uid]);
+  await run("INSERT INTO analysis_plan (user_id, label, target_kind, germs, per_month, lab, every_months, description, recipe_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+    s.uid, label, kind, txt(f, "germs"), n, txt(f, "lab"), every, txt(f, "description"), rec?.id ?? null,
   ]);
   done(ret, `« ${label} » ajoutée au plan. Ajoutez-lui ses prélèvements.`);
 }
@@ -259,6 +262,16 @@ export async function validateSamplePoint(f: FormData) {
   const fait = txt(f, "fait") !== "non";
   const comment = txt(f, "comment");
   if (!fait && !comment) go(page, { erreur: `${point!.label} : indiquez pourquoi il n'a pas été fait.` });
+  // Analyse produit ou vérification de la DLC : le lot prélevé
+  let batchId: number | null = null;
+  if (p.target_kind !== "surface" && fait) {
+    const b = await one<{ id: number }>(
+      "SELECT id FROM batches WHERE id = ? AND user_id = ? AND cancelled_at IS NULL AND (? IS NULL OR recipe_id = ?)",
+      [Number(txt(f, "batch_id")), s.uid, p.recipe_id, p.recipe_id],
+    );
+    if (!b) go(page, { erreur: `${point!.label} : choisissez le lot prélevé.` });
+    batchId = b!.id;
+  }
 
   let runIt = await openRun(s.uid, planId);
   if (!runIt) {
@@ -271,9 +284,10 @@ export async function validateSamplePoint(f: FormData) {
   const rid = runIt!.id;
   const already = await runPoints(s.uid, rid);
   if (!isDone(point!, already)) {
-    await run("INSERT INTO sample_points (user_id, sample_id, point_id, label, done, comment, author, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
-      s.uid, rid, pointId, point!.label, fait ? 1 : 0, comment, txt(f, "author"), nowStamp(),
+    await run("INSERT INTO sample_points (user_id, sample_id, point_id, label, done, comment, author, created_at, batch_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+      s.uid, rid, pointId, point!.label, fait ? 1 : 0, comment, txt(f, "author"), nowStamp(), batchId,
     ]);
+    if (batchId) await run("UPDATE samples SET batch_id = COALESCE(batch_id, ?) WHERE id = ? AND user_id = ?", [batchId, rid, s.uid]);
   }
   const doneNow = await runPoints(s.uid, rid);
   if (points.every((x) => isDone(x, doneNow))) {

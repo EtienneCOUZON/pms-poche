@@ -79,7 +79,7 @@ export function demarchesFor(statut: string): Step[] {
 export type EqRow = { name: string; min: number; max: number; hint: string };
 export type ClRow = { zone: string; freq: string; product: string; method: string };
 export type InRow = { name: string; kind: string; tol: number; freq: string; hint: string };
-export type AnRow = { label: string; kind: "produit" | "surface"; germs: string; every: number; hint: string };
+export type AnRow = { label: string; kind: "produit" | "surface" | "dlc"; germs: string; every: number; hint: string };
 export type Defaults = { equipment: EqRow[]; cleaning: ClRow[]; instruments: InRow[]; analysis: AnRow[] };
 
 const EQ: Record<string, EqRow[]> = {
@@ -134,7 +134,7 @@ const AN: Record<string, AnRow[]> = {
   autre: [{ label: "Analyse des produits finis", kind: "produit", germs: "", every: 3, hint: "À adapter avec votre laboratoire" }],
   // Œufs coquille : pas d'analyse en routine
 };
-const AN_DLC: AnRow = { label: "Vérification de la DLC (J0 / J final)", kind: "produit", germs: "Listeria monocytogenes", every: 3, hint: "1 à 4 fois par an et par famille de produits" };
+const AN_DLC: AnRow = { label: "Vérification de la DLC (J0 / J final)", kind: "dlc", germs: "Listeria monocytogenes", every: 3, hint: "1 à 4 fois par an et par famille de produits" };
 
 const uniq = <T,>(rows: T[], key: (r: T) => string) => {
   const seen = new Set<string>();
