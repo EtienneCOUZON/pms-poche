@@ -1,6 +1,7 @@
 import { one, run } from "@/lib/db";
 import { nowStamp, num } from "@/lib/dates";
 import { openNC } from "@/lib/nc";
+import { recordControl } from "@/lib/controles";
 
 /** Résultat d'une saisie de relevé : message à afficher, ou erreur à corriger */
 export type Result = { ok: true; msg: string } | { ok: false; erreur: string };
@@ -47,8 +48,9 @@ export async function recordReading(
 
 export async function recordCleaning(
   uid: number,
-  o: { planId: number | null; zone: string; notes: string; author: string },
+  o: { planId: number | null; zone: string; notes: string; author: string; conform: boolean },
   at = nowStamp(),
+  offline = false,
 ): Promise<Result> {
   let zone = o.zone;
   if (o.planId) {
@@ -56,10 +58,18 @@ export async function recordCleaning(
     if (p) zone = p.zone;
   }
   if (!zone) return { ok: false, erreur: "Indiquez la zone nettoyée." };
-  await run("INSERT INTO cleanings (user_id, plan_id, zone, notes, author, created_at) VALUES (?, ?, ?, ?, ?, ?)", [
-    uid, o.planId, zone, o.notes, o.author, at,
+  let notes = o.notes;
+  if (!o.conform && !notes) {
+    if (!offline) return { ok: false, erreur: `${zone} : non conforme. Décrivez ce qui ne va pas.` };
+    notes = OFFLINE_ACTION;
+  }
+  await run("INSERT INTO cleanings (user_id, plan_id, zone, notes, author, created_at, conform) VALUES (?, ?, ?, ?, ?, ?, ?)", [
+    uid, o.planId, zone, notes, o.author, at, o.conform ? 1 : 0,
   ]);
-  return { ok: true, msg: `Nettoyage « ${zone} » enregistré.` };
+  if (!o.conform) {
+    await openNC({ uid, source: "controle", description: `Nettoyage « ${zone} » non conforme : ${notes}`, author: o.author, category: "nettoyage", level: 1 });
+  }
+  return { ok: true, msg: `Nettoyage « ${zone} » enregistré${o.conform ? "." : ", non-conformité ouverte."}` };
 }
 
 export async function recordDailyCheck(uid: number, o: { ok: boolean; notes: string; author: string }, at = nowStamp()): Promise<Result> {
@@ -81,7 +91,7 @@ const numOrNull = (f: Fields, k: string) => {
   return Number.isFinite(n) ? n : null;
 };
 
-export const KINDS = ["reading", "cleaning", "check"] as const;
+export const KINDS = ["reading", "cleaning", "check", "control"] as const;
 export type Kind = (typeof KINDS)[number];
 
 export function recordFromFields(uid: number, kind: Kind, f: Fields, at?: string, offline = false): Promise<Result> {
@@ -91,7 +101,30 @@ export function recordFromFields(uid: number, kind: Kind, f: Fields, at?: string
     return recordReading(uid, { equipmentId: Number(str(f, "equipment_id")), value: numOrNull(f, "value"), action, author }, at, offline);
   }
   if (kind === "cleaning") {
-    return recordCleaning(uid, { planId: Number(str(f, "plan_id")) || null, zone: str(f, "zone"), notes: str(f, "notes"), author }, at);
+    return recordCleaning(
+      uid,
+      { planId: Number(str(f, "plan_id")) || null, zone: str(f, "zone"), notes: str(f, "notes"), author, conform: str(f, "conform") !== "non" },
+      at,
+      offline,
+    );
+  }
+  if (kind === "control") {
+    const value = str(f, "value");
+    return recordControl(
+      uid,
+      {
+        controlId: Number(str(f, "control_id")) || null,
+        kind: str(f, "kind"),
+        label: str(f, "label"),
+        value: value && str(f, "kind") === "temperature" ? `${value.replace(".", ",")} °C` : value,
+        conform: str(f, "conform") !== "non",
+        notes: str(f, "notes"),
+        proof: str(f, "proof"),
+        author,
+      },
+      at,
+      offline,
+    );
   }
   return recordDailyCheck(uid, { ok: str(f, "ok") === "1", notes: str(f, "notes"), author }, at);
 }

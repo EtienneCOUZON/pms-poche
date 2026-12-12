@@ -2,128 +2,165 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { all, one } from "@/lib/db";
 import { FILIERES, STATUTS } from "@/lib/ref";
-import { getProfile } from "@/lib/profile";
 import { Flash, type Msg } from "@/components/ui";
 import { toggleStep } from "@/app/actions/plan";
 
 const count = async (sql: string, uid: number) => Number((await one<{ n: number }>(sql, [uid]))?.n ?? 0);
 
-/** Mon plan : tout ce que l'atelier a prévu. Les relevés du jour et les rappels en découlent. */
+/** Textes officiels (EUR-Lex, ministère de l'Agriculture) */
+const DOC = {
+  r852: { t: "Règlement (CE) 852/2004", href: "https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=CELEX:32004R0852" },
+  r178: { t: "Règlement (CE) 178/2002", href: "https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=CELEX:32002R0178" },
+  r2073: { t: "Critères microbiologiques (CE) 2073/2005", href: "https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=CELEX:32005R2073" },
+  eau: { t: "Directive (UE) 2020/2184 eau potable", href: "https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=CELEX:32020L2184" },
+  gbph: { t: "Guides de bonnes pratiques d'hygiène", href: "https://agriculture.gouv.fr/guides-de-bonnes-pratiques-dhygiene-gbph" },
+  spa: { t: "Sous-produits animaux", href: "https://agriculture.gouv.fr/sous-produits-animaux" },
+  rappel: { t: "RappelConso", href: "https://rappel.conso.gouv.fr" },
+  declarer: { t: "Déclarer une alerte (CERFA 16243)", href: "https://mesdemarches.agriculture.gouv.fr" },
+};
+type Doc = keyof typeof DOC;
+
+/** Une rubrique d'un volet : 1 ou 2 phrases, un lien vers le réglage dans l'appli, les textes de référence */
+function Item({ t, children, to, docs = [] }: { t: string; children: React.ReactNode; to?: { href: string; t: string }; docs?: Doc[] }) {
+  return (
+    <details className="acc-item">
+      <summary>{t}</summary>
+      <p>{children}</p>
+      <div className="acc-links">
+        {to && <Link href={to.href} className="go">{to.t} →</Link>}
+        {docs.map((d) => <a key={d} href={DOC[d].href} target="_blank" rel="noreferrer">{DOC[d].t}</a>)}
+      </div>
+    </details>
+  );
+}
+
+/** Mon plan : l'atelier, le plan de suivi (ce qui alimente les relevés), puis les volets du PMS */
 export default async function Plan({ searchParams }: { searchParams: Msg }) {
   const s = await requireUser();
   const m = await searchParams;
-  const p = await getProfile(s.uid);
-  const [eq, cl, ins, rec, chk, ana, sup, cli, team] = await Promise.all([
+  const u = (await one<{ farm_name: string; description: string; statut: string; filieres: string }>(
+    "SELECT farm_name, description, statut, filieres FROM users WHERE id = ?",
+    [s.uid],
+  ))!;
+  const [eq, cl, mt, nu, an, ins, rec] = await Promise.all([
     count("SELECT COUNT(*) AS n FROM equipment WHERE user_id = ? AND archived = 0", s.uid),
     count("SELECT COUNT(*) AS n FROM cleaning_plan WHERE user_id = ? AND archived = 0", s.uid),
+    count("SELECT COUNT(*) AS n FROM controls WHERE user_id = ? AND archived = 0 AND kind = 'maintenance'", s.uid),
+    count("SELECT COUNT(*) AS n FROM controls WHERE user_id = ? AND archived = 0 AND kind = 'nuisibles'", s.uid),
+    count("SELECT COUNT(*) AS n FROM analysis_plan WHERE user_id = ? AND archived = 0", s.uid),
     count("SELECT COUNT(*) AS n FROM instruments WHERE user_id = ? AND archived = 0", s.uid),
     count("SELECT COUNT(*) AS n FROM recipes WHERE user_id = ? AND archived = 0", s.uid),
-    count("SELECT COUNT(*) AS n FROM recipe_checks WHERE user_id = ?", s.uid),
-    count("SELECT COALESCE(SUM(per_month), 0) AS n FROM analysis_plan WHERE user_id = ? AND archived = 0", s.uid),
-    count("SELECT COUNT(*) AS n FROM suppliers WHERE user_id = ?", s.uid),
-    count("SELECT COUNT(*) AS n FROM clients WHERE user_id = ?", s.uid),
-    count("SELECT COUNT(*) AS n FROM team_members WHERE user_id = ? AND archived = 0", s.uid),
   ]);
-
   const steps = await all<{ id: number; label: string; hint: string; status: string }>(
-    "SELECT id, label, hint, status FROM setup_steps WHERE user_id = ? ORDER BY id",
+    "SELECT id, label, hint, status FROM setup_steps WHERE user_id = ? AND status != 'done' ORDER BY id",
     [s.uid],
   );
-  const stepsLeft = steps.filter((x) => x.status !== "done").length;
+  const filieres = u.filieres.split(",").filter((k) => k in FILIERES).map((k) => FILIERES[k]).join(", ");
 
-  const Row = ({ href, t, d, n }: { href: string; t: string; d: string; n?: string | number }) => (
+  const Suivi = ({ href, t, n }: { href: string; t: string; n: number }) => (
     <li>
-      <Link href={href} className="rowlink"><b>{t}</b><div className="meta">{d}</div></Link>
-      {n !== undefined && <span className="pill grey">{n}</span>}
+      <Link href={href} className="rowlink"><b>{t}</b></Link>
+      <span className={n ? "pill grey" : "pill todo"}>{n || "À définir"}</span>
     </li>
   );
 
   return (
     <>
       <section className="panel">
-        <span className="pill">{STATUTS[p.statut]?.split(" (")[0] ?? "Statut à compléter"}</span>
         <h1>Mon plan</h1>
-        <p>Ce que vous avez prévu. Les relevés du jour et les rappels en découlent.</p>
       </section>
       <Flash {...m} />
 
-      <Link href="/controle" className="card soft" style={{ display: "block", textDecoration: "none", color: "inherit" }}>
-        <b>Préparer un contrôle DDPP</b>
-        <div className="meta">Tous vos relevés sur une période, dans l&apos;ordre de la grille d&apos;inspection.</div>
-        <span className="btn small" style={{ marginTop: 10 }}>Éditer le registre en PDF</span>
-      </Link>
-
-      <Link href="/historique" className="bigbtn alt">
-        <span className="ic" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" /></svg>
-        </span>
-        <span className="tx"><b>Registre des relevés</b><small>Tout ce qui a été noté, en tableau</small></span>
-      </Link>
+      <section className="card">
+        <div className="cardhead">
+          <h2>Mon atelier</h2>
+          <Link href="/atelier" className="btn small ghost">Modifier</Link>
+        </div>
+        <b className="farm">{u.farm_name}</b>
+        {(u.description || filieres) && <p className="meta" style={{ margin: "2px 0 0" }}>{u.description || filieres}</p>}
+        <p style={{ margin: "10px 0 0" }}><span className="pill">{STATUTS[u.statut]?.split(" (")[0] ?? "Statut à compléter"}</span></p>
+      </section>
 
       {steps.length > 0 && (
-        <section className="card">
-          <h2>Mise en place de votre PMS</h2>
-          <p className="meta" style={{ marginTop: -4 }}>
-            {stepsLeft === 0 ? "Toutes les étapes sont faites." : `${stepsLeft} étape${stepsLeft > 1 ? "s" : ""} à réaliser, sur ${steps.length}.`}
-          </p>
-          <ul className="list">
+        <details className="card acc">
+          <summary>Mise en place : {steps.length} étape{steps.length > 1 ? "s" : ""} à faire</summary>
+          <ul className="list" style={{ marginTop: 10 }}>
             {steps.map((x) => (
-              <li key={x.id} style={x.status === "done" ? { opacity: 0.6 } : undefined}>
-                <span><b style={x.status === "done" ? { textDecoration: "line-through" } : undefined}>{x.label}</b>{x.hint && <div className="meta">{x.hint}</div>}</span>
+              <li key={x.id}>
+                <span><b>{x.label}</b>{x.hint && <div className="meta">{x.hint}</div>}</span>
                 <form action={toggleStep}>
                   <input type="hidden" name="id" value={x.id} />
                   <input type="hidden" name="back" value="/plan" />
-                  <button className="linkbtn" type="submit">{x.status === "done" ? "Rouvrir" : "Fait"}</button>
+                  <button className="linkbtn" type="submit">Fait</button>
                 </form>
               </li>
             ))}
           </ul>
-        </section>
+        </details>
       )}
 
       <section className="card">
-        <h2>Hygiène</h2>
-        <p className="meta" style={{ marginTop: -4 }}>Ce qui alimente les relevés de tous les jours</p>
+        <h2>Plan de suivi</h2>
         <ul className="list">
-          <Row href="/releves#enceintes" t="Enceintes froides" d={`${eq} enceinte${eq > 1 ? "s" : ""} et leurs limites`} n={eq} />
-          <Row href="/plan/nettoyage" t="Plan de nettoyage" d={`${cl} tâche${cl > 1 ? "s" : ""}, produits et fréquences`} n={cl} />
-          <Row href="/mesures" t="Instruments de mesure" d="Thermomètres, pH-mètre et tolérances" n={ins} />
+          <Suivi href="/plan/temperatures" t="Maîtrise des températures" n={eq} />
+          <Suivi href="/plan/maintenance" t="Plan de maintenance" n={mt} />
+          <Suivi href="/plan/nettoyage" t="Plan de nettoyage et désinfection" n={cl} />
+          <Suivi href="/plan/nuisibles" t="Plan de gestion des nuisibles" n={nu} />
+          <Suivi href="/plan/analyses" t="Plan de contrôle et d'analyse" n={an + ins} />
         </ul>
       </section>
 
-      <section className="card">
-        <h2>Produits et points critiques</h2>
-        <p className="meta" style={{ marginTop: -4 }}>Les fiches qui servent à chaque fabrication</p>
-        <ul className="list">
-          <Row href="/recettes" t="Fiches produits" d="Ingrédients, allergènes, DLC, poids" n={rec} />
-          <Row href="/recettes" t="Points critiques" d="pH, caillage, pasteurisation, et leurs limites" n={chk} />
-          <Row href="/analyses#plan" t="Plan d'analyses" d="Quoi, quand, quel laboratoire" n={`${ana} / mois`} />
-        </ul>
-      </section>
+      <Link href="/recettes" className="bigbtn alt">
+        <span className="ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" /></svg>
+        </span>
+        <span className="tx"><b>Fiche produit</b><small>{rec} fiche{rec > 1 ? "s" : ""} · ingrédients, allergènes, DLC</small></span>
+      </Link>
 
-      <section className="card">
-        <h2>Traçabilité</h2>
-        <p className="meta" style={{ marginTop: -4 }}>Qui vous livre, à qui vous livrez</p>
-        <ul className="list">
-          <Row href="/entree" t="Fournisseurs" d="Avec leur statut sanitaire" n={sup} />
-          <Row href="/ventes" t="Clients professionnels" d="Avec la distance (80 km en dérogation)" n={cli} />
-        </ul>
-      </section>
+      <details className="card acc">
+        <summary>Volet hygiène</summary>
+        <Item t="Plan des locaux et circuits" docs={["r852", "gbph"]}>
+          Un plan simple de l&apos;atelier avec le sens de circulation : du sale vers le propre, sans croisement entre matières premières, produits finis et déchets.
+        </Item>
+        <Item t="Plan de masse" docs={["gbph"]}>
+          La situation des bâtiments sur l&apos;exploitation : atelier, stockage, points d&apos;eau, zone déchets, accès.
+        </Item>
+        <Item t="Eau" to={{ href: "/plan/analyses", t: "Prévoir une analyse d'eau" }} docs={["eau"]}>
+          Eau potable obligatoire. Réseau public : gardez une facture. Forage ou source : analyse régulière à prévoir.
+        </Item>
+        <Item t="Hygiène et santé du personnel" to={{ href: "/plan/equipe", t: "Mon équipe" }} docs={["r852"]}>
+          Tenue propre, lavage des mains, pas de bijoux. Une personne malade ou blessée aux mains ne manipule pas les produits.
+        </Item>
+        <Item t="Formation" to={{ href: "/plan/equipe", t: "Mon équipe" }} docs={["r852", "gbph"]}>
+          Chaque personne est formée à l&apos;hygiène selon son poste. Gardez les attestations.
+        </Item>
+        <Item t="Déchets et sous-produits animaux" docs={["spa"]}>
+          Déchets dans des contenants fermés, évacués souvent. Lactosérum, viandes et os : filière agréée ou usage autorisé, avec bons d&apos;enlèvement.
+        </Item>
+      </details>
 
-      <section className="card">
-        <h2>Atelier</h2>
-        <p className="meta" style={{ marginTop: -4 }}>Qui vous êtes</p>
-        <ul className="list">
-          <Row href="/atelier" t="Fiche atelier et statut" d="Adresse, statut sanitaire, responsable du PMS" />
-          <Row href="/plan/equipe" t="Équipe" d="Les personnes qui saisissent" n={team} />
-          {p.filieres.length > 0 && (
-            <li className="block">
-              <b>Filières</b>
-              <div className="meta">{p.filieres.map((k) => FILIERES[k]).join(", ")}</div>
-            </li>
-          )}
-        </ul>
-      </section>
+      <details className="card acc">
+        <summary>Volet gestion des risques (HACCP)</summary>
+        <Item t="Analyse des dangers" to={{ href: "/recettes", t: "Fiches produits" }} docs={["r852", "gbph"]}>
+          Pour chaque produit, les dangers biologiques, chimiques, physiques et allergènes, étape par étape. Le GBPH de votre filière en donne la base.
+        </Item>
+        <Item t="Plan HACCP" to={{ href: "/recettes", t: "Points critiques des recettes" }} docs={["r852"]}>
+          Les points critiques (pH, température, durée…) avec leurs limites, leur surveillance et l&apos;action si elles sont dépassées.
+        </Item>
+        <Item t="Validation des barèmes" to={{ href: "/plan/analyses", t: "Plan d'analyses" }} docs={["r2073", "gbph"]}>
+          Prouvez que vos couples temps et température et vos DLC sont sûrs : GBPH, tests de vieillissement ou analyses.
+        </Item>
+      </details>
+
+      <details className="card acc">
+        <summary>Volet traçabilité</summary>
+        <Item t="Traçabilité" to={{ href: "/lots", t: "Mes lots" }} docs={["r178"]}>
+          Savoir d&apos;où vient chaque matière et à quel professionnel chaque lot est parti. Fournisseurs et clients sont notés à chaque saisie.
+        </Item>
+        <Item t="Retrait, alerte et rappel" to={{ href: "/non-conformites/nouvelle", t: "Signaler une non-conformité" }} docs={["r178", "declarer", "rappel"]}>
+          Produit dangereux déjà vendu : retirez le lot, prévenez la DDPP et vos clients. Rappel auprès des consommateurs si besoin.
+        </Item>
+      </details>
     </>
   );
 }

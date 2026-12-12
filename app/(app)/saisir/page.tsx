@@ -4,11 +4,11 @@ const TILES = [
   { href: "/entree", n: "Arrivée", t: "Entrée", d: "Lait, ingrédients, emballages" },
   { href: "/fabrication", n: "Production", t: "Fabrication", d: "Crée le lot et la DLC" },
   { href: "/sortie", n: "Départ", t: "Sortie", d: "Vente pro, boutique, perte, don" },
-  { href: "/releves", n: "Chaque jour", t: "Température", d: "Chambres froides, caves" },
-  { href: "/releves#nettoyage", n: "Chaque jour", t: "Nettoyage", d: "Plan de nettoyage" },
+  { href: "/releves?onglet=temp", n: "Chaque jour", t: "Température", d: "Chambres froides, caves" },
+  { href: "/releves?onglet=nettoyage", n: "Chaque jour", t: "Nettoyage", d: "Plan de nettoyage" },
   { href: "/analyses", n: "Laboratoire", t: "Analyse", d: "Prélèvement, résultat" },
   { href: "/mesures", n: "Chaque mois", t: "Mesure de contrôle", d: "Thermomètres, pH-mètre" },
-  { href: "/non-conformites#nouvelle", n: "Problème", t: "Non-conformité", d: "Incident, réclamation" },
+  { href: "/non-conformites/nouvelle", n: "Problème", t: "Non-conformité", d: "Incident, réclamation" },
   { href: "/etiquettes", n: "Impression", t: "Étiquettes", d: "Planche A4 d'un lot" },
 ];
 

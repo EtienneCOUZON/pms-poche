@@ -31,7 +31,7 @@ export default async function Registre({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <Back href="/" label="Mes relevés" />
+      <Back href="/" label="Relevés du jour" />
       <h1>Registre des relevés</h1>
       <p className="print-only">Du {fr(from)} au {fr(to)}{type ? ` · ${TYPES[type]}` : ""}</p>
 
@@ -50,14 +50,18 @@ export default async function Registre({ searchParams }: { searchParams: Promise
             <label htmlFor="au">Au</label>
             <input id="au" type="date" name="au" defaultValue={to} max={d} />
           </div>
+        </div>
+        <div className="frow">
           <div>
             <label htmlFor="type">Relevé</label>
             <select id="type" name="type" defaultValue={type}>
-              <option value="">Tous</option>
+              <option value="">Tous les relevés</option>
               {Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </div>
-          <button className="btn small" type="submit">Filtrer</button>
+          <div>
+            <button className="btn small" type="submit">Afficher</button>
+          </div>
         </div>
       </form>
 
@@ -105,9 +109,8 @@ export default async function Registre({ searchParams }: { searchParams: Promise
       )}
 
       <p className="hint no-print">Touchez une ligne pour voir le détail, ou annuler une saisie faite par erreur (elle reste visible, barrée).</p>
-      <div className="no-print" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 6 }}>
+      <div className="no-print" style={{ marginTop: 6 }}>
         <PrintButton label="Imprimer" />
-        <Link href="/controle" className="btn ghost">Registre DDPP</Link>
       </div>
     </>
   );

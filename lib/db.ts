@@ -283,6 +283,31 @@ const SCHEMA = [
     user_id INTEGER NOT NULL,
     created_at TEXT NOT NULL
   )`,
+  // Plans de maintenance, de gestion des nuisibles et autres contrôles : une ligne par contrôle prévu
+  `CREATE TABLE IF NOT EXISTS controls (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    label TEXT NOT NULL,
+    frequency TEXT NOT NULL DEFAULT 'mois',
+    next_on TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    archived INTEGER NOT NULL DEFAULT 0
+  )`,
+  // Relevés de ces contrôles, et relevés ponctuels (« Ajouter un relevé ») de tous les types : conforme ou non
+  `CREATE TABLE IF NOT EXISTS control_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    control_id INTEGER,
+    kind TEXT NOT NULL,
+    label TEXT NOT NULL,
+    value TEXT NOT NULL DEFAULT '',
+    conform INTEGER NOT NULL DEFAULT 1,
+    notes TEXT NOT NULL DEFAULT '',
+    proof TEXT NOT NULL DEFAULT '',
+    ${TRACE_BY}
+  )`,
+  `CREATE INDEX IF NOT EXISTS i_control_records ON control_records(user_id, created_at)`,
   `CREATE INDEX IF NOT EXISTS i_moves ON stock_moves(user_id, batch_id)`,
   `CREATE INDEX IF NOT EXISTS i_samples ON samples(user_id, status)`,
 ];
@@ -327,6 +352,10 @@ const MIGRATIONS = [
   `ALTER TABLE analyses ADD COLUMN sample_id INTEGER`,
   // Administrateurs nommés depuis l'espace Admin
   `ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0`,
+  // Nettoyage : conforme ou non (non conforme = non-conformité ouverte)
+  `ALTER TABLE cleanings ADD COLUMN conform INTEGER NOT NULL DEFAULT 1`,
+  // Fiche atelier : description courte de l'activité
+  `ALTER TABLE users ADD COLUMN description TEXT NOT NULL DEFAULT ''`,
 ];
 
 /** Tables rattachées à un compte (colonne user_id) : effacées avec lui quand un administrateur supprime le compte */
@@ -334,7 +363,7 @@ export const USER_TABLES = [
   "suppliers", "clients", "receptions", "recipes", "recipe_checks", "batches", "batch_inputs", "batch_checks", "sales",
   "equipment", "readings", "cleaning_plan", "cleanings", "daily_checks", "nonconformities", "nonconformity_batches",
   "analyses", "password_resets", "team_members", "instruments", "instrument_checks", "analysis_plan", "samples",
-  "stock_moves", "setup_steps", "offline_receipts",
+  "stock_moves", "setup_steps", "offline_receipts", "controls", "control_records",
 ] as const;
 
 export async function getDb(): Promise<Client> {
@@ -390,6 +419,6 @@ export async function run(sql: string, args: Args = []) {
 /** Tables dont on peut annuler une ligne (avec motif) — jamais de suppression. */
 export const CANCELLABLE = [
   "receptions", "batches", "sales", "readings", "cleanings", "daily_checks", "analyses",
-  "instrument_checks", "samples", "stock_moves",
+  "instrument_checks", "samples", "stock_moves", "control_records",
 ] as const;
 export type Cancellable = (typeof CANCELLABLE)[number];

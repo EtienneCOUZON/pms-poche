@@ -8,6 +8,7 @@ import { back, go, isoDate, numOrNull, txt } from "@/lib/form";
 import { openNC } from "@/lib/nc";
 import { FILIERES, FREQUENCES, INSTRUMENT_KINDS, MOVE_KINDS, SELLS_TO, TEAM_SIZES } from "@/lib/ref";
 import { getProfile } from "@/lib/profile";
+import { CONTROL_FREQ, PLAN_KINDS, type PlanKind } from "@/lib/controles";
 import { defaultsFor, stepsFor, suggestFlex, suggestStatut } from "@/lib/onboarding";
 
 // Actions de l'évolution « maquette v2 » : démarrage, plan, instruments, prélèvements, mouvements de stock.
@@ -164,17 +165,18 @@ export async function addInstrument(f: FormData) {
   const name = txt(f, "name");
   const kind = txt(f, "kind") in INSTRUMENT_KINDS ? txt(f, "kind") : "thermometre";
   const tol = numOrNull(f, "tolerance");
-  if (!name || tol === null || tol <= 0) go("/mesures", { erreur: "Nom et tolérance (supérieure à 0) obligatoires." });
+  const ret = back(f, "/mesures");
+  if (!name || tol === null || tol <= 0) go(ret, { erreur: "Nom et tolérance (supérieure à 0) obligatoires." });
   await run("INSERT INTO instruments (user_id, name, kind, tolerance, frequency) VALUES (?, ?, ?, ?, ?)", [
     s.uid, name, kind, tol, kind === "phmetre" ? "utilisation" : "mois",
   ]);
-  done("/mesures", `Instrument « ${name} » ajouté.`);
+  done(ret, `Instrument « ${name} » ajouté.`);
 }
 
 export async function archiveInstrument(f: FormData) {
   const s = await requireUser();
   await run("UPDATE instruments SET archived = 1 WHERE id = ? AND user_id = ?", [Number(txt(f, "id")), s.uid]);
-  done("/mesures", "Instrument retiré de la liste.");
+  done(back(f, "/mesures"), "Instrument retiré de la liste.");
 }
 
 /** Contrôle d'un instrument : thermomètre = écart avec une sonde de référence ; pH-mètre = écart dans les tampons pH 7 et pH 4 */
@@ -228,19 +230,20 @@ export async function checkInstrument(f: FormData) {
 export async function addAnalysisPlan(f: FormData) {
   const s = await requireUser();
   const label = txt(f, "label");
-  if (!label) go("/analyses", { erreur: "Nommez l'analyse prévue." });
+  const ret = back(f, "/plan/analyses");
+  if (!label) go(ret, { erreur: "Nommez l'analyse prévue." });
   const n = Math.max(1, Math.min(31, Math.round(numOrNull(f, "per_month") ?? 1)));
   const every = [1, 2, 3, 6, 12].includes(Number(txt(f, "every_months"))) ? Number(txt(f, "every_months")) : 1;
   await run("INSERT INTO analysis_plan (user_id, label, target_kind, germs, per_month, lab, every_months) VALUES (?, ?, ?, ?, ?, ?, ?)", [
     s.uid, label, txt(f, "target_kind") === "surface" ? "surface" : "produit", txt(f, "germs"), n, txt(f, "lab"), every,
   ]);
-  done("/analyses", `« ${label} » ajoutée au plan d'analyses.`);
+  done(ret, `« ${label} » ajoutée au plan d'analyses.`);
 }
 
 export async function archiveAnalysisPlan(f: FormData) {
   const s = await requireUser();
   await run("UPDATE analysis_plan SET archived = 1 WHERE id = ? AND user_id = ?", [Number(txt(f, "id")), s.uid]);
-  done("/analyses", "Ligne retirée du plan d'analyses.");
+  done(back(f, "/plan/analyses"), "Ligne retirée du plan d'analyses.");
 }
 
 /** Étape 1 : le prélèvement (envoyé au laboratoire) */
@@ -331,4 +334,27 @@ export async function toggleBlock(f: FormData) {
   const on = txt(f, "blocked") === "1";
   await run("UPDATE batches SET blocked = ? WHERE id = ? AND user_id = ?", [on ? 1 : 0, id, s.uid]);
   done(back(f, `/lots/${id}`), on ? "Lot bloqué : il n'est plus proposé à la vente." : "Lot débloqué.");
+}
+
+/* ---------------- Plans de maintenance, nuisibles, autres contrôles ---------------- */
+
+export async function addControl(f: FormData) {
+  const s = await requireUser();
+  const kind = PLAN_KINDS.includes(txt(f, "kind") as PlanKind) ? (txt(f, "kind") as PlanKind) : "autre";
+  const ret = back(f, "/plan");
+  const label = txt(f, "label");
+  if (!label) go(ret, { erreur: "Indiquez l'intitulé du contrôle." });
+  const frequency = txt(f, "frequency") in CONTROL_FREQ ? txt(f, "frequency") : "mois";
+  const nextOn = isoDate(txt(f, "next_on"), "");
+  if (frequency === "date" && !nextOn) go(ret, { erreur: "Une seule fois : indiquez la date." });
+  await run("INSERT INTO controls (user_id, kind, label, frequency, next_on, notes) VALUES (?, ?, ?, ?, ?, ?)", [
+    s.uid, kind, label, frequency, nextOn, txt(f, "notes"),
+  ]);
+  done(ret, `« ${label} » ajouté au plan.`);
+}
+
+export async function archiveControl(f: FormData) {
+  const s = await requireUser();
+  await run("UPDATE controls SET archived = 1 WHERE id = ? AND user_id = ?", [Number(txt(f, "id")), s.uid]);
+  done(back(f, "/plan"), "Contrôle retiré du plan (ses relevés restent dans le registre).");
 }

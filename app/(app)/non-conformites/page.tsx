@@ -3,11 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { all } from "@/lib/db";
 import { fr } from "@/lib/dates";
 import { NC_CATEGORIES, SOURCES } from "@/lib/ref";
-import { LEVEL_TEXT } from "@/lib/nc";
-import { addNC } from "@/app/actions/saisies";
-import { Author, Flash, type Msg } from "@/components/ui";
-import DdppBox from "@/components/DdppBox";
-import BatchPicker from "@/components/BatchPicker";
+import { Flash, type Msg } from "@/components/ui";
 
 type NC = { id: number; source: string; description: string; batch_codes: string; created_at: string; closed_at: string | null; level: number; category: string };
 
@@ -39,50 +35,16 @@ export default async function NonConformites({ searchParams }: { searchParams: M
       <p className="sub">Chaque écart, ce qui a été fait, et quand c&apos;est réglé. Elles s&apos;ouvrent aussi toutes seules quand une valeur est hors limites.</p>
       <Flash {...m} />
 
+      <Link href="/non-conformites/nouvelle" className="bigbtn">
+        <span className="ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 4 2.5 20h19L12 4Zm0 6v4.5m0 3v.01" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </span>
+        <span className="tx"><b>Signaler une non-conformité</b><small>Incident, réclamation, écart</small></span>
+      </Link>
+
       <section className="card">
         <h2>Ouvertes ({open.length})</h2>
         {open.length === 0 ? <p className="meta">Aucune non-conformité ouverte.</p> : <ul className="list">{open.map((n) => <Item key={n.id} n={n} />)}</ul>}
-      </section>
-
-      <DdppBox />
-
-      <section className="card" id="nouvelle">
-        <h2>Signaler un problème</h2>
-        <p className="meta" style={{ marginTop: -4 }}>Notez-le même s&apos;il est déjà réglé. Les écarts gérés sont la preuve que le PMS fonctionne.</p>
-        <form action={addNC}>
-          <label>1. Quoi ?</label>
-          <div className="seg" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
-            {Object.entries(NC_CATEGORIES).map(([k, v]) => (
-              <label key={k}><input type="radio" name="category" value={k} defaultChecked={k === "fabrication"} /> {v}</label>
-            ))}
-          </div>
-          <label htmlFor="desc">Ce qui s&apos;est passé</label>
-          <textarea id="desc" name="description" placeholder="ex. DLC fausse sur les faisselles" required />
-          <label>Lot(s) concerné(s)</label>
-          <BatchPicker />
-
-          <label style={{ marginTop: 18 }}>2. Faut-il prévenir la DDPP ?</label>
-          <p className="hint" style={{ marginTop: 0 }}>Où sont les produits ?</p>
-          <div className="seg">
-            <label><input type="radio" name="where" value="chez_moi" defaultChecked /> Encore chez moi</label>
-            <label><input type="radio" name="where" value="vendus" /> Déjà vendus</label>
-          </div>
-          <p className="hint">Dangereux pour la santé ?</p>
-          <div className="seg" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
-            <label><input type="radio" name="danger" value="non" defaultChecked /> Non</label>
-            <label className="no"><input type="radio" name="danger" value="oui" /> Oui</label>
-            <label><input type="radio" name="danger" value="doute" /> Je ne sais pas</label>
-          </div>
-          <p className="hint">Le niveau (1 à 3) est calculé à l&apos;enregistrement : niveau 1 = écart rattrapé, niveau 2 = à signaler, niveau 3 = alerte. {LEVEL_TEXT[1]}</p>
-
-          <label htmlFor="nc-action" style={{ marginTop: 18 }}>3. Ce que vous avez fait, tout de suite</label>
-          <input id="nc-action" name="action" placeholder="facultatif" />
-          <label htmlFor="prevention">Pour que ça ne recommence pas</label>
-          <input id="prevention" name="prevention" placeholder="facultatif" />
-          <Author />
-          <button className="btn" type="submit">Enregistrer la fiche</button>
-          <p className="hint">Vous la clôturerez une fois la cause corrigée et vérifiée.</p>
-        </form>
       </section>
 
       {closed.length > 0 && (

@@ -119,7 +119,7 @@ export async function saveAtelier(f: FormData) {
   if (statut === "agree" && !agrement) go("/atelier", { erreur: "Indiquez le numéro d'agrément (ex. 46.042.001)." });
   const phone = cleanPhone(txt(f, "phone"));
   if (txt(f, "phone") && !phone) go("/atelier", { erreur: "Numéro de téléphone invalide (ex. 06 12 34 56 78)." });
-  await run("UPDATE users SET farm_name = ?, phone = ?, address = ?, filieres = ?, statut = ?, agrement = ?, responsable = ? WHERE id = ?", [
+  await run("UPDATE users SET farm_name = ?, phone = ?, address = ?, filieres = ?, statut = ?, agrement = ?, responsable = ?, description = ? WHERE id = ?", [
     farm,
     phone,
     txt(f, "address"),
@@ -127,6 +127,7 @@ export async function saveAtelier(f: FormData) {
     statut,
     agrement,
     txt(f, "responsable"),
+    txt(f, "description").slice(0, 140),
     s.uid,
   ]);
   await createSession({ ...s, farm });

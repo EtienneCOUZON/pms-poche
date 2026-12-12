@@ -2,7 +2,8 @@ import { requireUser } from "@/lib/auth";
 import { all } from "@/lib/db";
 import { fr, today } from "@/lib/dates";
 import { addAnalysis } from "@/app/actions/saisies";
-import { addAnalysisPlan, addSample, addSampleResult, archiveAnalysisPlan } from "@/app/actions/plan";
+import Link from "next/link";
+import { addSample, addSampleResult } from "@/app/actions/plan";
 import { analysesDue } from "@/lib/tasks";
 import { Author, CancelForm, CancelledNote, Flash, type Msg } from "@/components/ui";
 
@@ -96,35 +97,10 @@ export default async function Analyses({ searchParams }: { searchParams: Msg }) 
         </form>
       </section>
 
-      <section className="card" id="plan">
-        <h2>Plan d&apos;analyses</h2>
-        <p className="meta" style={{ marginTop: -4 }}>Quoi, quand, quel laboratoire : le rappel apparaît dans « Mes relevés ».</p>
-        <ul className="list">
-          {due.map((d) => (
-            <li key={d.id}>
-              <span><b>{d.label}</b><div className="meta">{Number(d.every_months) > 1 ? `1 tous les ${d.every_months} mois` : `${d.per_month} par mois`} · {d.done} fait{d.done > 1 ? "s" : ""} sur la période</div></span>
-              <form action={archiveAnalysisPlan}><input type="hidden" name="id" value={d.id} /><button className="linkbtn" type="submit">Retirer</button></form>
-            </li>
-          ))}
-        </ul>
-        <details style={{ marginTop: 8 }}>
-          <summary>Ajouter une analyse au plan</summary>
-          <form action={addAnalysisPlan}>
-            <label htmlFor="pl">Libellé</label>
-            <input id="pl" name="label" placeholder="ex. Analyse mensuelle des palets" required />
-            <div className="row">
-              <div><label htmlFor="pk">Cible</label><select id="pk" name="target_kind" defaultValue="produit"><option value="produit">Produit fini</option><option value="surface">Surface</option></select></div>
-              <div><label htmlFor="pm">Par période</label><input id="pm" name="per_month" inputMode="numeric" defaultValue="1" /></div>
-            </div>
-            <label htmlFor="pe">Période</label>
-            <select id="pe" name="every_months" defaultValue="1">
-              <option value="1">Chaque mois</option><option value="2">Tous les 2 mois</option><option value="3">Tous les 3 mois</option><option value="6">Tous les 6 mois</option><option value="12">Chaque année</option>
-            </select>
-            <label htmlFor="pg">Germes</label>
-            <input id="pg" name="germs" placeholder="ex. Listeria, E. coli" />
-            <button className="btn" type="submit">Ajouter au plan</button>
-          </form>
-        </details>
+      <section className="card soft" id="plan">
+        <b>Plan d&apos;analyses</b>
+        <div className="meta">{due.length === 0 ? "Aucune analyse prévue." : due.map((d) => d.label).join(" · ")}</div>
+        <Link href="/plan/analyses" className="btn small ghost" style={{ marginTop: 10 }}>Modifier le plan</Link>
       </section>
 
       <details className="card">

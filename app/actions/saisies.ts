@@ -7,7 +7,7 @@ import { addDays, compact, nowStamp, num, today } from "@/lib/dates";
 import { back, go, isoDate, numOrNull, txt } from "@/lib/form";
 import { openNC } from "@/lib/nc";
 import { ALLERGENS, CANCEL_REASONS, DECISIONS, FATES, FREQUENCES, NC_CATEGORIES } from "@/lib/ref";
-import { ncLevel, setNcBatches } from "@/lib/nc";
+import { LEVEL_TEXT, ncLevel, setNcBatches } from "@/lib/nc";
 import { recordFromFields, type Result } from "@/lib/releves";
 
 const done = (path: string, ok: string): never => {
@@ -319,6 +319,12 @@ export async function addCleaning(f: FormData) {
   finish(back(f, "/releves"), await recordFromFields(s.uid, "cleaning", f));
 }
 
+/** Relevé d'un contrôle prévu (maintenance, nuisibles, autre) ou relevé ponctuel (« Ajouter un relevé ») */
+export async function addControlRecord(f: FormData) {
+  const s = await requireUser();
+  finish(back(f, "/releves"), await recordFromFields(s.uid, "control", f));
+}
+
 export async function addDailyCheck(f: FormData) {
   const s = await requireUser();
   finish(back(f, "/"), await recordFromFields(s.uid, "check", f));
@@ -328,9 +334,15 @@ export async function addDailyCheck(f: FormData) {
 
 export async function addNC(f: FormData) {
   const s = await requireUser();
-  const description = txt(f, "description");
-  if (!description) go("/non-conformites", { erreur: "Décrivez ce qui s'est passé." });
+  const form = "/non-conformites/nouvelle";
+  let description = txt(f, "description");
+  if (!description) go(form, { erreur: "Décrivez ce qui s'est passé." });
   const category = txt(f, "category") in NC_CATEGORIES ? txt(f, "category") : "";
+  if (category === "autre") {
+    const other = txt(f, "category_other");
+    if (!other) go(form, { erreur: "« Autre » : précisez de quoi il s'agit." });
+    description = `${other} : ${description}`;
+  }
   const where = ["chez_moi", "vendus"].includes(txt(f, "where")) ? txt(f, "where") : "";
   const danger = ["non", "oui", "doute"].includes(txt(f, "danger")) ? txt(f, "danger") : "";
   const level = ncLevel(where, danger);
@@ -348,7 +360,7 @@ export async function addNC(f: FormData) {
     danger,
     prevention: txt(f, "prevention"),
   });
-  done("/non-conformites", level >= 2 ? `Non-conformité ouverte, niveau ${level} : voir « Faut-il prévenir la DDPP ? ».` : "Non-conformité ouverte.");
+  done("/non-conformites", level >= 2 ? `Non-conformité ouverte, niveau ${level} : ${LEVEL_TEXT[level]}` : "Non-conformité ouverte.");
 }
 
 export async function updateNC(f: FormData) {

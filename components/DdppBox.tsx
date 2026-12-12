@@ -1,8 +1,8 @@
-/** Aide à la décision « Faut-il prévenir la DDPP ? » (instruction DGAL 2023-14) */
+/** Aide à la décision « Faut-il prévenir la DDPP ? » (instruction DGAL 2023-14), repliée en accordéon */
 export default function DdppBox() {
   return (
-    <section className="card soft">
-      <h2>Faut-il prévenir la DDPP ?</h2>
+    <details className="acc">
+      <summary>Faut-il prévenir la DDPP ?</summary>
       <div className="scroll">
         <table>
           <thead>
@@ -28,6 +28,6 @@ export default function DdppBox() {
         <a href="https://mesdemarches.agriculture.gouv.fr" target="_blank" rel="noreferrer">mesdemarches.agriculture.gouv.fr</a>, ou en
         appelant votre DDPP. Il ne remplace pas vos actions correctives. En cas de doute, appelez votre DDPP.
       </p>
-    </section>
+    </details>
   );
 }

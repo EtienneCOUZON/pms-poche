@@ -6,7 +6,7 @@ import { Flash, type Msg } from "@/components/ui";
 
 type U = {
   email: string; farm_name: string; phone: string; address: string; filieres: string; statut: string; agrement: string; responsable: string;
-  newsletter: number; newsletter_at: string | null;
+  newsletter: number; newsletter_at: string | null; description: string;
 };
 
 export default async function Atelier({ searchParams }: { searchParams: Msg }) {
@@ -25,6 +25,8 @@ export default async function Atelier({ searchParams }: { searchParams: Msg }) {
         <form action={saveAtelier}>
           <label htmlFor="farm">Nom de la ferme ou de l&apos;atelier</label>
           <input id="farm" name="farm" defaultValue={u.farm_name} required />
+          <label htmlFor="description">Description</label>
+          <input id="description" name="description" defaultValue={u.description} placeholder="ex. Fromages de chèvre fermiers" maxLength={140} />
           <label htmlFor="phone">Téléphone</label>
           <input id="phone" name="phone" type="tel" autoComplete="tel" defaultValue={u.phone} placeholder="ex. 06 12 34 56 78" />
           <label htmlFor="address">Adresse (affichée sur les étiquettes)</label>

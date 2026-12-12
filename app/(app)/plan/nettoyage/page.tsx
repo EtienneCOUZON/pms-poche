@@ -17,7 +17,7 @@ export default async function PlanNettoyage({ searchParams }: { searchParams: Ms
   return (
     <>
       <Back href="/plan" label="Mon plan" />
-      <h1>Plan de nettoyage</h1>
+      <h1>Plan de nettoyage et désinfection</h1>
       <p className="sub">Chaque tâche apparaît dans vos relevés le jour où elle est due.</p>
       <Flash {...m} />
       {groups.map((g) => (

@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { addCleaning, addDailyCheck, addReading } from "@/app/actions/saisies";
+import { addCleaning, addControlRecord, addDailyCheck, addReading } from "@/app/actions/saisies";
 import { Author } from "@/components/ui";
 import TempField from "@/components/TempField";
 import { fr, num, today } from "@/lib/dates";
 import { FREQUENCES } from "@/lib/ref";
 import type { Eq, PlanLine } from "@/lib/today";
 import type { AnalysisDue, InstrumentDue } from "@/lib/tasks";
+import { CONTROL_FREQ, type Control, type RecordKind } from "@/lib/controles";
 
 /**
  * Lignes de relevés, communes à « Mes relevés » (ce qui reste à faire) et à « Renseigner un relevé » (tout).
@@ -75,6 +76,20 @@ export function TempRow({ e, back, open }: { e: Eq; back: string; open?: boolean
   );
 }
 
+/** Conforme / Non conforme : à cocher pour chaque relevé. Non conforme = remarque obligatoire, non-conformité ouverte. */
+export function Conform({ id }: { id: string }) {
+  return (
+    <>
+      <div className="seg conform" style={{ marginTop: 4 }}>
+        <label><input type="radio" name="conform" value="oui" defaultChecked /> Conforme</label>
+        <label className="no"><input type="radio" name="conform" value="non" /> Non conforme</label>
+      </div>
+      <label htmlFor={`${id}-n`}>Remarque</label>
+      <input id={`${id}-n`} name="notes" placeholder="facultatif si conforme" />
+    </>
+  );
+}
+
 /** Une ligne du plan de nettoyage */
 export function CleanRow({ p, back, open }: { p: PlanLine; back: string; open?: boolean }) {
   const k = `c-${p.id}`;
@@ -86,15 +101,10 @@ export function CleanRow({ p, back, open }: { p: PlanLine; back: string; open?: 
       <form action={addCleaning} data-offline="cleaning" data-row={k}>
         <input type="hidden" name="plan_id" value={p.id} />
         <input type="hidden" name="back" value={back} />
-        <div className="row">
-          <div><Author id={`${k}-a`} /></div>
-          <div>
-            <label htmlFor={`${k}-n`}>Remarque</label>
-            <input id={`${k}-n`} name="notes" placeholder="facultatif" />
-          </div>
-        </div>
-        {p.product && <p className="hint">Produit : {p.product}</p>}
-        <button className="btn" type="submit">Nettoyage fait</button>
+        {p.product && <p className="hint" style={{ marginTop: 0 }}>Produit : {p.product}</p>}
+        <Conform id={k} />
+        <Author id={`${k}-a`} />
+        <button className="btn" type="submit">Enregistrer</button>
       </form>
     </Row>
   );
@@ -153,5 +163,77 @@ export function AnalysisRow({ a }: { a: AnalysisDue }) {
     <Link href="/analyses" className={`rl ${state}`}>
       <Head state={state} title={a.label} meta={a.left === 0 ? `Analyse · faite ${period}` : `Analyse · ${a.left} prélèvement${a.left > 1 ? "s" : ""} à faire ${period}`} />
     </Link>
+  );
+}
+
+/** Un contrôle prévu au plan (maintenance, nuisibles, autre) */
+export function ControlRow({ c, back }: { c: Control; back: string }) {
+  const k = `k-${c.id}`;
+  const doneToday = !!c.last && c.last.startsWith(today());
+  const state: State = doneToday ? (c.last_conform ? "done" : "bad") : c.due ? "todo" : "none";
+  const when = c.next_on ? `Passage le ${fr(c.next_on)}` : CONTROL_FREQ[c.frequency] ?? "";
+  const last = doneToday ? `Fait à ${c.last!.slice(11)}` : c.last ? `Dernier : ${fr(c.last.slice(0, 10))}` : "Jamais fait";
+  return (
+    <Row k={k} state={state} title={c.label} meta={`${when} · ${last}`}>
+      <form action={addControlRecord} data-offline="control" data-row={k}>
+        <input type="hidden" name="control_id" value={c.id} />
+        <input type="hidden" name="back" value={back} />
+        {c.notes && <p className="hint" style={{ marginTop: 0 }}>{c.notes}</p>}
+        <Conform id={k} />
+        {c.kind === "maintenance" && <Proof id={k} />}
+        <Author id={`${k}-a`} />
+        <button className="btn" type="submit">Enregistrer</button>
+      </form>
+    </Row>
+  );
+}
+
+function Proof({ id }: { id: string }) {
+  return (
+    <>
+      <label htmlFor={`${id}-p`}>Preuve de passage</label>
+      <input id={`${id}-p`} name="proof" placeholder="ex. rapport n° 2412, facture" />
+      <p className="hint">Conservez la preuve de passage (rapport ou facture).</p>
+    </>
+  );
+}
+
+const PLACEHOLDERS: Record<RecordKind, string> = {
+  temperature: "ex. Température à cœur, vitrine du marché",
+  nettoyage: "ex. Murs de la fromagerie",
+  maintenance: "ex. Révision de la chambre froide",
+  nuisibles: "ex. Contrôle des pièges",
+  analyse: "ex. Contrôle de l'eau",
+  autre: "ex. Contrôle des étiquettes",
+};
+
+/** Gros bouton « Ajouter un relevé » : un relevé ponctuel, hors plan */
+export function AddRecord({ kind, back }: { kind: RecordKind; back: string }) {
+  const k = `n-${kind}`;
+  return (
+    <details className="addrl">
+      <summary className="bigbtn">
+        <span className="ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
+        </span>
+        <span className="tx"><b>Ajouter un relevé</b></span>
+      </summary>
+      <form action={addControlRecord} data-offline="control" className="card">
+        <input type="hidden" name="kind" value={kind} />
+        <input type="hidden" name="back" value={back} />
+        <label htmlFor={`${k}-l`}>Intitulé</label>
+        <input id={`${k}-l`} name="label" placeholder={PLACEHOLDERS[kind]} required />
+        {kind === "temperature" && (
+          <>
+            <label htmlFor={`${k}-v`}>Température (°C)</label>
+            <input id={`${k}-v`} name="value" inputMode="decimal" placeholder="ex. 3,5" />
+          </>
+        )}
+        <Conform id={k} />
+        {kind === "maintenance" && <Proof id={k} />}
+        <Author id={`${k}-a`} />
+        <button className="btn" type="submit">Enregistrer</button>
+      </form>
+    </details>
   );
 }

@@ -96,6 +96,7 @@ export const NC_CATEGORIES: Record<string, string> = {
   etiquetage: "Étiquetage",
   tracabilite: "Traçabilité",
   reclamation: "Réclamation client",
+  autre: "Autre",
 };
 
 /** Actions rapides proposées quand une température est hors limites */

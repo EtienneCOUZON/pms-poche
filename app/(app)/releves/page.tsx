@@ -1,114 +1,144 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { num } from "@/lib/dates";
 import { dailyCheckToday, planToday } from "@/lib/tasks";
-import { addCleaning, addEquipment, archiveEquipment } from "@/app/actions/saisies";
-import { AnalysisRow, CheckRow, CleanRow, InstrumentRow, TempRow } from "@/components/Releves";
-import { Author, Back, Flash, type Msg } from "@/components/ui";
+import { controlsToday } from "@/lib/controles";
+import { AddRecord, AnalysisRow, CheckRow, CleanRow, ControlRow, InstrumentRow, TempRow } from "@/components/Releves";
+import RelTabs from "@/components/RelTabs";
+import { Back, Flash } from "@/components/ui";
 
-/** Renseigner un relevé : tous les relevés possibles, avec une coche verte quand c'est déjà fait aujourd'hui. */
-export default async function Releves({ searchParams }: { searchParams: Msg }) {
+const Edit = ({ href, t }: { href: string; t: string }) => (
+  <Link href={href} className="editplan">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4ZM14 6l4 4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" /></svg>
+    {t}
+  </Link>
+);
+
+const Empty = ({ t }: { t: string }) => <p className="meta" style={{ margin: 0 }}>{t}</p>;
+
+/** Renseigner un relevé : un onglet par type, avec une coche verte quand c'est déjà fait aujourd'hui */
+export default async function Releves({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string; onglet?: string }> }) {
   const s = await requireUser();
   const m = await searchParams;
-  const [plan, check] = await Promise.all([planToday(s.uid), dailyCheckToday(s.uid)]);
+  const [plan, check, controls] = await Promise.all([planToday(s.uid), dailyCheckToday(s.uid), controlsToday(s.uid)]);
   const { equipments: eqs, cleaning, instruments, analyses } = plan;
+  const of = (k: string) => controls.filter((c) => c.kind === k);
+  const b = (k: string) => `/releves?onglet=${k}`;
+  const todo = {
+    temp: eqs.filter((e) => e.value === null).length,
+    nettoyage: cleaning.filter((p) => p.due && p.frequency !== "fabrication").length,
+    maintenance: of("maintenance").filter((c) => c.due).length,
+    nuisibles: of("nuisibles").filter((c) => c.due).length,
+    analyses: instruments.filter((i) => i.due).length + analyses.filter((a) => a.left > 0).length,
+    autre: of("autre").filter((c) => c.due).length + (check ? 0 : 1),
+  };
+
+  const tabs = [
+    {
+      key: "temp",
+      label: "Maîtrise des températures",
+      badge: todo.temp,
+      content: (
+        <>
+          <section className="card">
+            {eqs.length === 0 ? <Empty t="Aucune enceinte dans votre plan." /> : <div className="rl-list">{eqs.map((e) => <TempRow key={e.id} e={e} back={b("temp")} />)}</div>}
+          </section>
+          <AddRecord kind="temperature" back={b("temp")} />
+          <Edit href="/plan/temperatures" t="Modifier le plan de maîtrise des températures" />
+        </>
+      ),
+    },
+    {
+      key: "nettoyage",
+      label: "Nettoyage et désinfection",
+      badge: todo.nettoyage,
+      content: (
+        <>
+          <section className="card">
+            {cleaning.length === 0 ? <Empty t="Aucune tâche dans votre plan." /> : <div className="rl-list">{cleaning.map((p) => <CleanRow key={p.id} p={p} back={b("nettoyage")} />)}</div>}
+          </section>
+          <AddRecord kind="nettoyage" back={b("nettoyage")} />
+          <Edit href="/plan/nettoyage" t="Modifier le plan de nettoyage et désinfection" />
+        </>
+      ),
+    },
+    {
+      key: "maintenance",
+      label: "Maintenance",
+      badge: todo.maintenance,
+      content: (
+        <>
+          <section className="card">
+            {of("maintenance").length === 0 ? <Empty t="Aucune maintenance prévue." /> : <div className="rl-list">{of("maintenance").map((c) => <ControlRow key={c.id} c={c} back={b("maintenance")} />)}</div>}
+          </section>
+          <AddRecord kind="maintenance" back={b("maintenance")} />
+          <Edit href="/plan/maintenance" t="Modifier le plan de maintenance" />
+        </>
+      ),
+    },
+    {
+      key: "nuisibles",
+      label: "Gestion des nuisibles",
+      badge: todo.nuisibles,
+      content: (
+        <>
+          <section className="card">
+            {of("nuisibles").length === 0 ? <Empty t="Aucun contrôle prévu." /> : <div className="rl-list">{of("nuisibles").map((c) => <ControlRow key={c.id} c={c} back={b("nuisibles")} />)}</div>}
+          </section>
+          <AddRecord kind="nuisibles" back={b("nuisibles")} />
+          <Edit href="/plan/nuisibles" t="Modifier le plan de gestion des nuisibles" />
+        </>
+      ),
+    },
+    {
+      key: "analyses",
+      label: "Analyse et contrôle",
+      badge: todo.analyses,
+      content: (
+        <>
+          <section className="card">
+            <div className="rl-list">
+              {analyses.map((a) => <AnalysisRow key={a.id} a={a} />)}
+              {instruments.map((i) => <InstrumentRow key={i.id} i={i} />)}
+              <Link href="/analyses" className="rl none">
+                <span className="dot none" />
+                <span className="tx"><b>Noter une analyse</b><span className="meta">Prélèvement envoyé ou résultat reçu</span></span>
+                <svg className="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              </Link>
+            </div>
+          </section>
+          <AddRecord kind="analyse" back={b("analyses")} />
+          <Edit href="/plan/analyses" t="Modifier le plan de contrôle et d'analyse" />
+        </>
+      ),
+    },
+    {
+      key: "autre",
+      label: "Autre",
+      badge: todo.autre,
+      content: (
+        <>
+          <section className="card">
+            <div className="rl-list">
+              <CheckRow check={check} back={b("autre")} />
+              {of("autre").map((c) => <ControlRow key={c.id} c={c} back={b("autre")} />)}
+            </div>
+          </section>
+          <AddRecord kind="autre" back={b("autre")} />
+          <Edit href="/plan/autres" t="Modifier le plan des autres relevés" />
+        </>
+      ),
+    },
+  ];
 
   return (
     <>
-      <Back href="/" label="Mes relevés" />
+      <Back href="/" label="Relevés du jour" />
       <h1>Renseigner un relevé</h1>
       <p className="sub">
-        Touchez une ligne pour la remplir. <span className="legend"><span className="dot done" aria-hidden="true" /> déjà fait aujourd&apos;hui</span>
+        Touchez une ligne pour la remplir. <span className="legend"><span className="dot done" aria-hidden="true" /> fait aujourd&apos;hui</span>
       </p>
-      <Flash {...m} />
-
-      <section className="card">
-        <h2>Températures</h2>
-        {eqs.length === 0 ? (
-          <p className="meta">Aucune enceinte. <a href="#enceintes">Ajoutez votre première enceinte</a>.</p>
-        ) : (
-          <div className="rl-list">{eqs.map((e) => <TempRow key={e.id} e={e} back="/releves" />)}</div>
-        )}
-      </section>
-
-      <section className="card" id="nettoyage">
-        <h2>Nettoyage</h2>
-        <div className="rl-list">
-          {cleaning.map((p) => <CleanRow key={p.id} p={p} back="/releves" />)}
-          <details className="rl none" data-row="c-autre">
-            <summary>
-              <span className="dot none" />
-              <span className="tx"><b>Autre nettoyage</b><span className="meta">Ponctuel : murs, plafonds, reprise après fermeture…</span><span className="q">Noté hors ligne · envoi au retour du réseau</span></span>
-              <svg className="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            </summary>
-            <div className="rl-body">
-              <form action={addCleaning} data-offline="cleaning" data-row="c-autre">
-                <input type="hidden" name="back" value="/releves" />
-                <label htmlFor="c-zone">Zone ou matériel</label>
-                <input id="c-zone" name="zone" placeholder="ex. murs de la fromagerie" required />
-                <Author id="c-autre-a" />
-                <button className="btn" type="submit">Nettoyage fait</button>
-              </form>
-            </div>
-          </details>
-        </div>
-        <Link href="/plan/nettoyage" className="hint" style={{ display: "inline-block", marginTop: 10 }}>Modifier le plan de nettoyage →</Link>
-      </section>
-
-      <section className="card">
-        <h2>Contrôles visuels</h2>
-        <div className="rl-list"><CheckRow check={check} back="/releves" /></div>
-      </section>
-
-      {instruments.length > 0 && (
-        <section className="card">
-          <h2>Mesures de contrôle</h2>
-          <div className="rl-list">{instruments.map((i) => <InstrumentRow key={i.id} i={i} />)}</div>
-        </section>
-      )}
-
-      <section className="card">
-        <h2>Analyses</h2>
-        <div className="rl-list">
-          {analyses.map((a) => <AnalysisRow key={a.id} a={a} />)}
-          <Link href="/analyses" className="rl none">
-            <span className="dot none" />
-            <span className="tx"><b>Noter une analyse</b><span className="meta">Prélèvement envoyé ou résultat reçu</span></span>
-            <svg className="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          </Link>
-        </div>
-      </section>
-
-      <details className="card" id="enceintes">
-        <summary>Mes enceintes ({eqs.length})</summary>
-        <ul className="list" style={{ marginTop: 10 }}>
-          {eqs.map((e) => (
-            <li key={e.id}>
-              <span>{e.name} <span className="meta">· {num(e.min_temp)} à {num(e.max_temp)} °C</span></span>
-              <form action={archiveEquipment}>
-                <input type="hidden" name="id" value={e.id} />
-                <button className="linkbtn" type="submit">Retirer</button>
-              </form>
-            </li>
-          ))}
-        </ul>
-        <form action={addEquipment}>
-          <label htmlFor="eq-name">Nouvelle enceinte</label>
-          <input id="eq-name" name="name" placeholder="ex. Cave d'affinage, vitrine, congélateur" required />
-          <div className="row">
-            <div>
-              <label htmlFor="min">Mini (°C)</label>
-              <input id="min" name="min_temp" inputMode="decimal" placeholder="0" required />
-            </div>
-            <div>
-              <label htmlFor="max">Maxi (°C)</label>
-              <input id="max" name="max_temp" inputMode="decimal" placeholder="4" required />
-            </div>
-          </div>
-          <p className="hint">Congélateur ou chambre négative de 10 m³ ou plus : l&apos;enregistrement continu de la température est obligatoire.</p>
-          <button className="btn ghost" type="submit">Ajouter l&apos;enceinte</button>
-        </form>
-      </details>
+      <Flash ok={m.ok} erreur={m.erreur} />
+      <RelTabs tabs={tabs} initial={m.onglet} />
     </>
   );
 }

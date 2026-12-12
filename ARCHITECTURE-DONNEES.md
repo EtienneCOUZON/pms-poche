@@ -49,6 +49,7 @@ erDiagram
 | **`sells_to`** | `particuliers` · `proches` · `gros` (écran Démarrage 2) |
 | **`team_size`** | `petite` (1-2) · `moyenne` (3-5) · `grande` (6+) |
 | **`volume`** | `petit` · `moyen` · `grand` (lait par semaine) |
+| **`description`** | Description courte de l'atelier (Fiche atelier, carte « Mon atelier ») |
 | **`is_admin`** | 1 = administrateur nommé depuis l'espace Admin (les administrateurs permanents sont dans `lib/auth.ts`) |
 | **`flex`**, **`limits_ok`** | Flexibilité retenue au démarrage ; limites de la dérogation respectées (1/0) |
 
@@ -61,6 +62,7 @@ Le **profil** (« Petit atelier fromager en remise directe ») n'est pas stocké
 | `cleaning_plan` | Tâches : `zone`, `frequency` (`jour`/`semaine`/`mois`/`utilisation`/**`fabrication`**), `product` | **`method`**, **`assignee`** |
 | **`instruments`** | Thermomètres, pH-mètre : `kind`, `tolerance`, `frequency`, `equipment_id` (thermomètre d'une enceinte), `status` (`ok`/`a_regler`) | nouvelle |
 | **`analysis_plan`** | « Analyse mensuelle » : `label`, `target_kind`, `germs`, `per_month`, `lab`, **`every_months`** (1 = chaque mois, 3 = trimestriel…) | nouvelle |
+| **`controls`** | Plans de maintenance, de gestion des nuisibles et autres contrôles : `kind` (`maintenance`/`nuisibles`/`autre`), `label`, `frequency` (`jour`…`an`, `date` = une seule fois), `next_on` (date de passage, avancée à chaque relevé), `notes` (prestataire) | nouvelle |
 | **`setup_steps`** | Étapes de mise en place du PMS proposées au démarrage : `step_key`, `label`, `hint`, `status` (`todo`/`done`) | nouvelle |
 | **`team_members`** | Prénom + rôle : alimente la liste « Fait par » | nouvelle |
 | `recipes` | Fiche produit : ingrédients, 14 allergènes (`allergens`), DLC/DDM, poids, `raw_milk` | · |
@@ -72,7 +74,8 @@ Le **profil** (« Petit atelier fromager en remise directe ») n'est pas stocké
 | Table | Contenu | Ajouts v2 |
 |---|---|---|
 | `readings` | Température : `equipment_id`, `value`, `conform`, `action` | `cancelled_by` ; actions rapides concaténées dans `action` |
-| `cleanings` | Nettoyage fait (`plan_id` ou hors plan) | `cancelled_by` |
+| `cleanings` | Nettoyage fait (`plan_id` ou hors plan), **`conform`** (non conforme = NC) | `cancelled_by` |
+| **`control_records`** | Relevé d'un contrôle prévu (`control_id`) ou ponctuel (« Ajouter un relevé ») : `kind`, `label`, `value`, `conform`, `notes`, `proof` (preuve de passage) ; non conforme = NC | nouvelle |
 | `daily_checks` | Contrôle visuel du jour (RAS / anomalie) | `cancelled_by` |
 | **`instrument_checks`** | Mesure de contrôle : `reference`, `reading`, `gap`, `ok` (écart ≤ `instruments.tolerance`) | nouvelle |
 | **`samples`** | Prélèvement : `plan_id`, `batch_id`, `target`, `germs`, `lab`, `sent_on`, `status` (`attente` → `rendu`) | nouvelle (étape 1 de l'analyse) |
@@ -110,17 +113,18 @@ Les températures, nettoyages et contrôles visuels se notent sans réseau : le 
 | Écran maquette | Route | Tables lues / écrites |
 |---|---|---|
 | Démarrage 1-2-3 | `/demarrage` | `users` (+ modèles : `equipment`, `cleaning_plan`, `instruments`, `analysis_plan`) |
-| Mes relevés (relevés du jour à faire) | `/` | plan du jour (`lib/tasks.ts`) |
-| Renseigner un relevé (tous, coche si fait aujourd'hui) | `/releves` | `equipment`, `readings`, `cleanings`, `daily_checks`, NC auto |
-| Nettoyage / Plan de nettoyage | `/releves#nettoyage`, `/plan/nettoyage` | `cleaning_plan`, `cleanings` |
+| Relevés du jour à faire (« À faire aujourd'hui », « En attente ») | `/` | plan du jour (`lib/tasks.ts`, `lib/controles.ts`) |
+| Renseigner un relevé (onglets : températures, nettoyage, maintenance, nuisibles, analyse et contrôle, autre) | `/releves?onglet=…` | `equipment`, `readings`, `cleanings`, `daily_checks`, `controls`, `control_records`, NC auto |
+| Plan de suivi | `/plan/temperatures`, `/plan/maintenance`, `/plan/nettoyage`, `/plan/nuisibles`, `/plan/analyses`, `/plan/autres` | `equipment`, `controls`, `cleaning_plan`, `analysis_plan`, `instruments` |
+| Signaler une non-conformité (avec « Faut-il prévenir la DDPP ? ») | `/non-conformites/nouvelle` | `nonconformities` |
 | Mesure de contrôle | `/mesures` | `instruments`, `instrument_checks`, NC auto |
 | Analyse (2 temps) | `/analyses` | `analysis_plan`, `samples`, `analyses`, NC auto |
-| Registre des relevés (tableau filtrable par date) | `/historique`, détail et annulation `/historique/saisie` | `readings`, `cleanings`, `daily_checks`, `instrument_checks`, `analyses` (`lib/registre.ts`) ; motif de suppression |
+| Registre des relevés (tableau filtrable par date) | `/historique`, détail et annulation `/historique/saisie` | `readings`, `cleanings`, `daily_checks`, `instrument_checks`, `analyses`, `control_records` (`lib/registre.ts`) ; motif de suppression |
 | Registre DDPP (PDF) | `/controle` | inchangé |
 | Mes lots | `/lots` | `batches` + stock calculé |
 | Entrée / Fabrication / Sortie | `/entree`, `/fabrication`, `/sortie` | `receptions`, `batches`, `sales`, `stock_moves` |
 | Fiche lot (bilan) | `/lots/[id]` | `batches`, `stock_moves`, `sales`, `batch_inputs`, `batch_checks` |
 | Étiquettes / Planche A4 | `/etiquettes`, `/etiquette/[id]` | inchangé |
-| Mon plan, Équipe | `/plan`, `/plan/equipe` | comptages + `team_members` |
+| Mon plan (Mon atelier, Plan de suivi, Fiche produit, volets hygiène / HACCP / traçabilité), Équipe | `/plan`, `/plan/equipe` | comptages + `team_members` |
 | Fiche produit | `/recettes` | inchangé |
 | Non-conformités / Signaler | `/non-conformites` | `nonconformities` |
