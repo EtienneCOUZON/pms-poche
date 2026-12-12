@@ -4,6 +4,7 @@ import { fr, num } from "@/lib/dates";
 import { DECISIONS } from "@/lib/ref";
 import { addReception } from "@/app/actions/saisies";
 import { Author, CancelForm, CancelledNote, Flash, type Msg } from "@/components/ui";
+import TempInput from "@/components/TempInput";
 
 type R = {
   id: number; product: string; lot: string; dlc: string; quantity: string; temp: number | null; visual_ok: number; decision: string;
@@ -68,7 +69,7 @@ export default async function Receptions({ searchParams }: { searchParams: Msg }
             </div>
             <div>
               <label htmlFor="temp">T° à réception (°C)</label>
-              <input id="temp" name="temp" inputMode="decimal" placeholder="si produit froid" />
+              <TempInput id="temp" name="temp" placeholder="si produit froid" />
             </div>
           </div>
           <label>Contrôle visuel (emballage, propreté, dates)</label>

@@ -525,3 +525,10 @@ form:has(#a-kind option[value="surface"]:checked) .recfield { display: none; }
 .lotstatus { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .lotstatus > span { color: var(--mut); font-size: 14px; }
 .lotstatus .btn { width: auto; margin: 0 0 0 auto; }
+
+/* Champ de température : bouton ± pour les valeurs négatives (pavé numérique sans touche « − ») */
+.signed { display: flex; gap: 6px; align-items: stretch; }
+.signed > input { flex: 1; min-width: 0; }
+.signbtn { flex: 0 0 auto; width: 44px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 20px; line-height: 1; color: var(--ink); cursor: pointer; }
+.signbtn:active { background: #f0f0f0; }
+.vrow label > .signed { margin-top: 4px; }

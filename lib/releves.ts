@@ -85,7 +85,7 @@ export async function recordDailyCheck(uid: number, o: { ok: boolean; notes: str
 type Fields = { get(k: string): unknown; getAll(k: string): unknown[] };
 const str = (f: Fields, k: string) => String(f.get(k) ?? "").trim();
 const numOrNull = (f: Fields, k: string) => {
-  const v = str(f, k).replace(",", ".");
+  const v = str(f, k).replace(",", ".").replace("−", "-");
   if (v === "") return null;
   const n = Number(v);
   return Number.isFinite(n) ? n : null;

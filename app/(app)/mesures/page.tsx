@@ -5,6 +5,7 @@ import { INSTRUMENT_KINDS } from "@/lib/ref";
 import { addInstrument, archiveInstrument, checkInstrument } from "@/app/actions/plan";
 import { instrumentsToday } from "@/lib/tasks";
 import { Author, Back, CancelForm, CancelledNote, Flash, type Msg } from "@/components/ui";
+import TempInput from "@/components/TempInput";
 
 type Chk = { id: number; instrument: string; gap: number; ok: number; author: string; created_at: string; cancelled_at: string | null; cancel_reason: string | null; cancelled_by: string };
 
@@ -52,8 +53,8 @@ export default async function Mesures({ searchParams }: { searchParams: Msg }) {
                 </div>
               ) : (
                 <div className="row">
-                  <div><label htmlFor={`rd-${i.id}`}>Affiché par l&apos;instrument</label><input id={`rd-${i.id}`} name="reading" inputMode="decimal" required /></div>
-                  <div><label htmlFor={`rf-${i.id}`}>Sonde de référence</label><input id={`rf-${i.id}`} name="reference" inputMode="decimal" required /></div>
+                  <div><label htmlFor={`rd-${i.id}`}>Affiché par l&apos;instrument</label><TempInput id={`rd-${i.id}`} name="reading" required /></div>
+                  <div><label htmlFor={`rf-${i.id}`}>Sonde de référence</label><TempInput id={`rf-${i.id}`} name="reference" required /></div>
                 </div>
               )}
               <Author id={`au-${i.id}`} />

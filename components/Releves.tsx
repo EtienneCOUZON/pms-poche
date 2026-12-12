@@ -8,6 +8,7 @@ import type { Eq, PlanLine } from "@/lib/today";
 import type { InstrumentDue } from "@/lib/tasks";
 import type { AnalysisTodo, ResultWait } from "@/lib/analyses";
 import { CONTROL_FREQ, type Control, type RecordKind } from "@/lib/controles";
+import TempInput from "@/components/TempInput";
 
 /**
  * Lignes de relevés, communes à « Mes relevés » (ce qui reste à faire) et à « Renseigner un relevé » (tout).
@@ -216,7 +217,7 @@ export function AddRecord({ kind, back }: { kind: RecordKind; back: string }) {
         {kind === "temperature" && (
           <>
             <label htmlFor={`${k}-v`}>Température (°C)</label>
-            <input id={`${k}-v`} name="value" inputMode="decimal" placeholder="ex. 3,5" />
+            <TempInput id={`${k}-v`} name="value" placeholder="ex. 3,5" />
           </>
         )}
         <Conform id={k} />

@@ -4,7 +4,7 @@ export const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
 /** Nombre au format français ("3,4") ou null si vide */
 export const numOrNull = (f: FormData, k: string): number | null => {
-  const v = txt(f, k).replace(",", ".");
+  const v = txt(f, k).replace(",", ".").replace("−", "-");
   if (v === "") return null;
   const n = Number(v);
   return Number.isFinite(n) ? n : null;

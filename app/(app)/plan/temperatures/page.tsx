@@ -3,6 +3,7 @@ import { all } from "@/lib/db";
 import { num } from "@/lib/dates";
 import { addEquipment, archiveEquipment } from "@/app/actions/saisies";
 import { Back, Flash, type Msg } from "@/components/ui";
+import TempInput from "@/components/TempInput";
 
 /** Plan de maîtrise des températures : les enceintes et leurs limites. Chacune est à relever chaque jour. */
 export default async function PlanTemperatures({ searchParams }: { searchParams: Msg }) {
@@ -49,11 +50,11 @@ export default async function PlanTemperatures({ searchParams }: { searchParams:
           <div className="row">
             <div>
               <label htmlFor="min">Mini (°C)</label>
-              <input id="min" name="min_temp" inputMode="decimal" placeholder="0" required />
+              <TempInput id="min" name="min_temp" placeholder="0" required />
             </div>
             <div>
               <label htmlFor="max">Maxi (°C)</label>
-              <input id="max" name="max_temp" inputMode="decimal" placeholder="4" required />
+              <TempInput id="max" name="max_temp" placeholder="4" required />
             </div>
           </div>
           <label htmlFor="eq-desc">Description</label>

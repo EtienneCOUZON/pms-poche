@@ -8,6 +8,7 @@ import { getProfile } from "@/lib/profile";
 import { addSale } from "@/app/actions/saisies";
 import { addMove } from "@/app/actions/plan";
 import { Author, Back, Flash, type Msg } from "@/components/ui";
+import TempInput from "@/components/TempInput";
 
 const TYPES: Record<string, string> = { pro: "Vente pro", boutique: "Boutique ou marché", perte: "Perte", don: "Don", salarie: "Salariés", analyse: "Analyse" };
 
@@ -78,7 +79,7 @@ export default async function Sortie({ searchParams }: { searchParams: Promise<{
           </select>
           <div className="row3">
             <div><label htmlFor="quantity">Quantité</label><input id="quantity" name="quantity" inputMode="numeric" placeholder="ex. 120" required /></div>
-            <div><label htmlFor="temp">T° départ</label><input id="temp" name="temp" inputMode="decimal" placeholder="°C" /></div>
+            <div><label htmlFor="temp">T° départ</label><TempInput id="temp" name="temp" placeholder="°C" /></div>
             <div><label htmlFor="sold_on">Date</label><input id="sold_on" name="sold_on" type="date" defaultValue={today()} /></div>
           </div>
           {share !== null && (

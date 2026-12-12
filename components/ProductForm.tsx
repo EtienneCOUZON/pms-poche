@@ -4,6 +4,7 @@ import { EVERY_LABEL } from "@/lib/onboarding";
 import RecipeFields, { type RecipeRow } from "@/components/RecipeForm";
 import DynList from "@/components/DynList";
 import DiagramEditor, { type Step } from "@/components/DiagramEditor";
+import TempInput from "@/components/TempInput";
 
 export type Check = { id?: number; name: string; unit: string; min_val: number | null; max_val: number | null; action?: string };
 export type RecipeAnalysis = { id?: number; target_kind: string; label: string; every_months: number; germs: string };
@@ -18,8 +19,8 @@ function CheckRow({ c }: { c?: Check }) {
       <input className="vname" name="chk_name" defaultValue={c?.name} placeholder="ex. Température de pasteurisation" aria-label="Ce qu'on contrôle" />
       <div className="row3">
         <label>Unité<input name="chk_unit" defaultValue={c?.unit} placeholder="°C, pH" /></label>
-        <label>Mini<input name="chk_min" inputMode="decimal" defaultValue={v(c?.min_val)} placeholder="ex. 72" /></label>
-        <label>Maxi<input name="chk_max" inputMode="decimal" defaultValue={v(c?.max_val)} placeholder="sans" /></label>
+        <label>Mini<TempInput name="chk_min" defaultValue={v(c?.min_val)} placeholder="ex. 72" /></label>
+        <label>Maxi<TempInput name="chk_max" defaultValue={v(c?.max_val)} placeholder="sans" /></label>
       </div>
       <label>Si hors limites<input name="chk_action" defaultValue={c?.action} placeholder="ex. recommencer la pasteurisation, lot déclassé" /></label>
     </>

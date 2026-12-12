@@ -5,6 +5,7 @@ import { fr, num } from "@/lib/dates";
 import { DECISIONS, ENTRY_KINDS } from "@/lib/ref";
 import { addReception } from "@/app/actions/saisies";
 import { Author, Back, CancelForm, CancelledNote, Flash, type Msg } from "@/components/ui";
+import TempInput from "@/components/TempInput";
 
 type R = { id: number; product: string; lot: string; quantity: string; temp: number | null; decision: string; kind: string; author: string; created_at: string; supplier: string; cancelled_at: string | null; cancel_reason: string | null; cancelled_by: string };
 
@@ -59,7 +60,7 @@ export default async function Entree({ searchParams }: { searchParams: Promise<{
         </div>
         <div className="row">
           <div><label htmlFor="quantity">Quantité</label><input id="quantity" name="quantity" placeholder={own ? "ex. 210 L" : "ex. 5 kg"} /></div>
-          {kind !== "emballage" && <div><label htmlFor="temp">Température (°C)</label><input id="temp" name="temp" inputMode="decimal" /></div>}
+          {kind !== "emballage" && <div><label htmlFor="temp">Température (°C)</label><TempInput id="temp" name="temp" /></div>}
         </div>
         <label>Contrôle à réception</label>
         <p className="hint" style={{ marginTop: 0 }}>Emballage, étiquette, propreté du camion</p>

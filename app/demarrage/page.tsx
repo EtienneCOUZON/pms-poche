@@ -7,6 +7,7 @@ import { EVERY_LABEL, FLEX_SEUILS, STATUT_CARD, defaultsFor, isVegetalOnly } fro
 import { finishOnboarding, saveActivite, saveFilieres } from "@/app/actions/plan";
 import { Flash, type Msg } from "@/components/ui";
 import DynList from "@/components/DynList";
+import TempInput from "@/components/TempInput";
 
 /* Encadrés de l'étape 4 : champs aux noms répétés (lus dans l'ordre), sans identifiant pour pouvoir être dupliqués */
 const fr = (n: number) => String(n).replace(".", ",");
@@ -16,8 +17,8 @@ function EqRow({ name = "", min = 0, max = 4, desc = "" }: { name?: string; min?
     <>
       <input className="vname" name="eq_name" defaultValue={name} placeholder="ex. Cave d'affinage" aria-label="Nom de l'enceinte" />
       <div className="row">
-        <label>Mini (°C)<input name="eq_min" inputMode="decimal" defaultValue={fr(min)} /></label>
-        <label>Maxi (°C)<input name="eq_max" inputMode="decimal" defaultValue={fr(max)} /></label>
+        <label>Mini (°C)<TempInput name="eq_min" defaultValue={fr(min)} /></label>
+        <label>Maxi (°C)<TempInput name="eq_max" defaultValue={fr(max)} /></label>
       </div>
       <input className="vdesc" name="eq_desc" defaultValue={desc} placeholder="Description (facultatif)" aria-label="Description" />
     </>

@@ -1,6 +1,7 @@
 import { addSale } from "@/app/actions/saisies";
 import { today } from "@/lib/dates";
 import { Author } from "@/components/ui";
+import TempInput from "@/components/TempInput";
 
 type Opt = { id: number; label: string };
 
@@ -55,7 +56,7 @@ export default function SaleForm({ batches, batchId, clients, back }: { batches?
         </div>
         <div>
           <label htmlFor="s-temp">T° transport</label>
-          <input id="s-temp" name="temp" inputMode="decimal" placeholder="°C" />
+          <TempInput id="s-temp" name="temp" placeholder="°C" />
         </div>
       </div>
       <Author id="s-author" />

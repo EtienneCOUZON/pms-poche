@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { QUICK_ACTIONS } from "@/lib/ref";
+import TempInput from "@/components/TempInput";
 
 const toNum = (v: string) => {
-  const n = Number(v.replace(",", ".").trim());
+  const n = Number(v.replace(",", ".").replace("−", "-").trim());
   return v.trim() !== "" && Number.isFinite(n) ? n : null;
 };
 
@@ -21,14 +22,6 @@ export default function TempField({
   children?: React.ReactNode;
 }) {
   const [v, setV] = useState("");
-  const ref = useRef<HTMLInputElement>(null);
-  // Formulaire vidé (relevé noté hors ligne) : on vide aussi la valeur
-  useEffect(() => {
-    const form = ref.current?.form;
-    const clear = () => setV("");
-    form?.addEventListener("reset", clear);
-    return () => form?.removeEventListener("reset", clear);
-  }, []);
   const n = toNum(v);
   const out = n !== null && (n < min || n > max);
   return (
@@ -36,16 +29,12 @@ export default function TempField({
       <div className="row">
         <div>
           <label htmlFor={`${id}-v`}>Température (°C)</label>
-          <input
-            ref={ref}
+          <TempInput
             id={`${id}-v`}
             name="value"
-            inputMode="decimal"
             placeholder={`entre ${String(min).replace(".", ",")} et ${String(max).replace(".", ",")}`}
-            autoComplete="off"
             required
-            value={v}
-            onChange={(e) => setV(e.target.value)}
+            onValue={setV}
             className={out ? "out" : undefined}
           />
         </div>
