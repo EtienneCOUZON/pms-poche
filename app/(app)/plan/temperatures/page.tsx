@@ -8,8 +8,8 @@ import { Back, Flash, type Msg } from "@/components/ui";
 export default async function PlanTemperatures({ searchParams }: { searchParams: Msg }) {
   const s = await requireUser();
   const m = await searchParams;
-  const eqs = await all<{ id: number; name: string; min_temp: number; max_temp: number }>(
-    "SELECT id, name, min_temp, max_temp FROM equipment WHERE user_id = ? AND archived = 0 ORDER BY name",
+  const eqs = await all<{ id: number; name: string; min_temp: number; max_temp: number; description: string }>(
+    "SELECT id, name, min_temp, max_temp, description FROM equipment WHERE user_id = ? AND archived = 0 ORDER BY name",
     [s.uid],
   );
   const ret = "/plan/temperatures";
@@ -28,7 +28,7 @@ export default async function PlanTemperatures({ searchParams }: { searchParams:
           <ul className="list">
             {eqs.map((e) => (
               <li key={e.id}>
-                <span><b>{e.name}</b><div className="meta">{num(e.min_temp)} à {num(e.max_temp)} °C</div></span>
+                <span><b>{e.name}</b><div className="meta">{num(e.min_temp)} à {num(e.max_temp)} °C{e.description ? ` · ${e.description}` : ""}</div></span>
                 <form action={archiveEquipment}>
                   <input type="hidden" name="id" value={e.id} />
                   <input type="hidden" name="back" value={ret} />
@@ -56,6 +56,8 @@ export default async function PlanTemperatures({ searchParams }: { searchParams:
               <input id="max" name="max_temp" inputMode="decimal" placeholder="4" required />
             </div>
           </div>
+          <label htmlFor="eq-desc">Description</label>
+          <input id="eq-desc" name="description" placeholder="facultatif" />
           <p className="hint">Froid négatif de 10 m³ ou plus : enregistrement continu obligatoire.</p>
           <button className="btn" type="submit">Ajouter au plan</button>
         </form>

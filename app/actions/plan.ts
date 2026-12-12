@@ -70,11 +70,6 @@ export async function toggleStep(f: FormData) {
   done(back(f, "/plan"), next === "done" ? "Étape faite." : "Étape remise à faire.");
 }
 
-const numIn = (f: FormData, k: string, fb: number) => {
-  const v = numOrNull(f, k);
-  return v === null ? fb : v;
-};
-
 /** Étape 4 : crée le plan à partir des valeurs validées (repères du secteur, modifiés ou non), sans doublon avec l'existant */
 export async function finishOnboarding(f: FormData) {
   const s = await requireUser();
@@ -90,24 +85,29 @@ export async function finishOnboarding(f: FormData) {
      AND NOT EXISTS (SELECT 1 FROM cleanings c WHERE c.plan_id = cleaning_plan.id)`,
     [uid],
   );
-  const count = (k: string) => Math.min(40, Math.max(0, Math.round(numOrNull(f, k) ?? 0)));
+  // Encadrés de l'étape 4 : champs aux noms répétés, dans l'ordre (un encadré retiré n'est plus envoyé)
+  const col = (k: string) => f.getAll(k).map((v) => String(v).trim()).slice(0, 40);
+  const dec = (v: string | undefined, d: number) => {
+    const n = Number(String(v ?? "").replace(",", "."));
+    return v !== undefined && v !== "" && Number.isFinite(n) ? n : d;
+  };
 
-  for (let i = 0; i < count("n_eq"); i++) {
-    const name = txt(f, `eq${i}_name`);
-    if (!f.get(`eq${i}_use`) || !name) continue;
-    let min = numIn(f, `eq${i}_min`, 0);
-    let max = numIn(f, `eq${i}_max`, 4);
+  const eqMin = col("eq_min"), eqMax = col("eq_max"), eqDesc = col("eq_desc");
+  for (const [i, name] of col("eq_name").entries()) {
+    if (!name) continue;
+    let min = dec(eqMin[i], 0);
+    let max = dec(eqMax[i], 4);
     if (min > max) [min, max] = [max, min];
-    if (!(await one("SELECT id FROM equipment WHERE user_id = ? AND name = ?", [uid, name]))) {
-      await run("INSERT INTO equipment (user_id, name, min_temp, max_temp) VALUES (?, ?, ?, ?)", [uid, name, min, max]);
+    if (!(await one("SELECT id FROM equipment WHERE user_id = ? AND name = ? AND archived = 0", [uid, name]))) {
+      await run("INSERT INTO equipment (user_id, name, min_temp, max_temp, description) VALUES (?, ?, ?, ?, ?)", [uid, name, min, max, eqDesc[i] ?? ""]);
     }
   }
-  for (let i = 0; i < count("n_cl"); i++) {
-    const zone = txt(f, `cl${i}_zone`);
-    if (!f.get(`cl${i}_use`) || !zone) continue;
-    const freq = txt(f, `cl${i}_freq`) in FREQUENCES ? txt(f, `cl${i}_freq`) : "semaine";
-    if (!(await one("SELECT id FROM cleaning_plan WHERE user_id = ? AND zone = ?", [uid, zone]))) {
-      await run("INSERT INTO cleaning_plan (user_id, zone, frequency, product, method) VALUES (?, ?, ?, ?, ?)", [uid, zone, freq, txt(f, `cl${i}_product`), txt(f, `cl${i}_method`)]);
+  const clFreq = col("cl_freq"), clDesc = col("cl_desc");
+  for (const [i, zone] of col("cl_zone").entries()) {
+    if (!zone) continue;
+    const freq = (clFreq[i] ?? "") in FREQUENCES ? clFreq[i] : "semaine";
+    if (!(await one("SELECT id FROM cleaning_plan WHERE user_id = ? AND zone = ? AND archived = 0", [uid, zone]))) {
+      await run("INSERT INTO cleaning_plan (user_id, zone, frequency, product, method) VALUES (?, ?, ?, ?, ?)", [uid, zone, freq, "", clDesc[i] ?? ""]);
     }
   }
   // Un thermomètre par enceinte froide, à comparer chaque mois à une sonde de référence
@@ -118,23 +118,23 @@ export async function finishOnboarding(f: FormData) {
       await run("INSERT INTO instruments (user_id, name, kind, tolerance, frequency, equipment_id) VALUES (?, ?, 'thermometre', 1, 'mois', ?)", [uid, name, e.id]);
     }
   }
-  for (let i = 0; i < count("n_in"); i++) {
-    const name = txt(f, `in${i}_name`);
-    if (!f.get(`in${i}_use`) || !name) continue;
-    const kind = txt(f, `in${i}_kind`) in INSTRUMENT_KINDS ? txt(f, `in${i}_kind`) : "autre";
-    const freq = txt(f, `in${i}_freq`) === "utilisation" ? "utilisation" : "mois";
-    const tol = Math.abs(numIn(f, `in${i}_tol`, 1)) || 1;
-    if (!(await one("SELECT id FROM instruments WHERE user_id = ? AND name = ?", [uid, name]))) {
-      await run("INSERT INTO instruments (user_id, name, kind, tolerance, frequency) VALUES (?, ?, ?, ?, ?)", [uid, name, kind, tol, freq]);
+  const inKind = col("in_kind"), inFreq = col("in_freq"), inTol = col("in_tol"), inDesc = col("in_desc");
+  for (const [i, name] of col("in_name").entries()) {
+    if (!name) continue;
+    const kind = (inKind[i] ?? "") in INSTRUMENT_KINDS ? inKind[i] : "autre";
+    const freq = inFreq[i] === "utilisation" ? "utilisation" : "mois";
+    const tol = Math.abs(dec(inTol[i], 1)) || 1;
+    if (!(await one("SELECT id FROM instruments WHERE user_id = ? AND name = ? AND archived = 0", [uid, name]))) {
+      await run("INSERT INTO instruments (user_id, name, kind, tolerance, frequency, description) VALUES (?, ?, ?, ?, ?, ?)", [uid, name, kind, tol, freq, inDesc[i] ?? ""]);
     }
   }
-  for (let i = 0; i < count("n_an"); i++) {
-    const label = txt(f, `an${i}_label`);
-    if (!f.get(`an${i}_use`) || !label) continue;
-    const every = [1, 2, 3, 6, 12].includes(Number(txt(f, `an${i}_every`))) ? Number(txt(f, `an${i}_every`)) : 1;
-    if (!(await one("SELECT id FROM analysis_plan WHERE user_id = ? AND label = ?", [uid, label]))) {
-      await run("INSERT INTO analysis_plan (user_id, label, target_kind, germs, per_month, every_months) VALUES (?, ?, ?, ?, 1, ?)", [
-        uid, label, txt(f, `an${i}_kind`) === "surface" ? "surface" : "produit", txt(f, `an${i}_germs`), every,
+  const anKind = col("an_kind"), anGerms = col("an_germs"), anEvery = col("an_every"), anDesc = col("an_desc");
+  for (const [i, label] of col("an_label").entries()) {
+    if (!label) continue;
+    const every = [1, 2, 3, 6, 12].includes(Number(anEvery[i])) ? Number(anEvery[i]) : 1;
+    if (!(await one("SELECT id FROM analysis_plan WHERE user_id = ? AND label = ? AND archived = 0", [uid, label]))) {
+      await run("INSERT INTO analysis_plan (user_id, label, target_kind, germs, per_month, every_months, description) VALUES (?, ?, ?, ?, 1, ?, ?)", [
+        uid, label, anKind[i] === "surface" ? "surface" : "produit", anGerms[i] ?? "", every, anDesc[i] ?? "",
       ]);
     }
   }
@@ -167,8 +167,8 @@ export async function addInstrument(f: FormData) {
   const tol = numOrNull(f, "tolerance");
   const ret = back(f, "/mesures");
   if (!name || tol === null || tol <= 0) go(ret, { erreur: "Nom et tolérance (supérieure à 0) obligatoires." });
-  await run("INSERT INTO instruments (user_id, name, kind, tolerance, frequency) VALUES (?, ?, ?, ?, ?)", [
-    s.uid, name, kind, tol, kind === "phmetre" ? "utilisation" : "mois",
+  await run("INSERT INTO instruments (user_id, name, kind, tolerance, frequency, description) VALUES (?, ?, ?, ?, ?, ?)", [
+    s.uid, name, kind, tol, kind === "phmetre" ? "utilisation" : "mois", txt(f, "description"),
   ]);
   done(ret, `Instrument « ${name} » ajouté.`);
 }
@@ -234,8 +234,8 @@ export async function addAnalysisPlan(f: FormData) {
   if (!label) go(ret, { erreur: "Nommez l'analyse prévue." });
   const n = Math.max(1, Math.min(31, Math.round(numOrNull(f, "per_month") ?? 1)));
   const every = [1, 2, 3, 6, 12].includes(Number(txt(f, "every_months"))) ? Number(txt(f, "every_months")) : 1;
-  await run("INSERT INTO analysis_plan (user_id, label, target_kind, germs, per_month, lab, every_months) VALUES (?, ?, ?, ?, ?, ?, ?)", [
-    s.uid, label, txt(f, "target_kind") === "surface" ? "surface" : "produit", txt(f, "germs"), n, txt(f, "lab"), every,
+  await run("INSERT INTO analysis_plan (user_id, label, target_kind, germs, per_month, lab, every_months, description) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
+    s.uid, label, txt(f, "target_kind") === "surface" ? "surface" : "produit", txt(f, "germs"), n, txt(f, "lab"), every, txt(f, "description"),
   ]);
   done(ret, `« ${label} » ajoutée au plan d'analyses.`);
 }

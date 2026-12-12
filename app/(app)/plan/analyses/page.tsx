@@ -25,7 +25,7 @@ export default async function PlanAnalyses({ searchParams }: { searchParams: Msg
           <ul className="list">
             {due.map((d) => (
               <li key={d.id}>
-                <span><b>{d.label}</b><div className="meta">{Number(d.every_months) > 1 ? `${d.per_month} tous les ${d.every_months} mois` : `${d.per_month} par mois`}</div></span>
+                <span><b>{d.label}</b><div className="meta">{Number(d.every_months) > 1 ? `${d.per_month} tous les ${d.every_months} mois` : `${d.per_month} par mois`}{d.description ? ` · ${d.description}` : ""}</div></span>
                 <form action={archiveAnalysisPlan}>
                   <input type="hidden" name="id" value={d.id} />
                   <input type="hidden" name="back" value={ret} />
@@ -51,6 +51,8 @@ export default async function PlanAnalyses({ searchParams }: { searchParams: Msg
             </select>
             <label htmlFor="pg">Germes</label>
             <input id="pg" name="germs" placeholder="ex. Listeria, E. coli" />
+            <label htmlFor="pd">Description</label>
+            <input id="pd" name="description" placeholder="facultatif" />
             <button className="btn" type="submit">Ajouter au plan</button>
           </form>
         </details>
@@ -62,7 +64,7 @@ export default async function PlanAnalyses({ searchParams }: { searchParams: Msg
           <ul className="list">
             {ins.map((i) => (
               <li key={i.id}>
-                <span><b>{i.name}</b><div className="meta">± {num(i.tolerance)}{i.kind === "phmetre" ? "" : " °C"} · {i.frequency === "utilisation" ? "avant chaque utilisation" : "chaque mois"}</div></span>
+                <span><b>{i.name}</b><div className="meta">± {num(i.tolerance)}{i.kind === "phmetre" ? "" : " °C"} · {i.frequency === "utilisation" ? "avant chaque utilisation" : "chaque mois"}{i.description ? ` · ${i.description}` : ""}</div></span>
                 <form action={archiveInstrument}>
                   <input type="hidden" name="id" value={i.id} />
                   <input type="hidden" name="back" value={ret} />
@@ -90,6 +92,8 @@ export default async function PlanAnalyses({ searchParams }: { searchParams: Msg
                 <input id="itol" name="tolerance" inputMode="decimal" defaultValue="1" required />
               </div>
             </div>
+            <label htmlFor="idesc">Description</label>
+            <input id="idesc" name="description" placeholder="facultatif" />
             <button className="btn" type="submit">Ajouter au plan</button>
           </form>
         </details>

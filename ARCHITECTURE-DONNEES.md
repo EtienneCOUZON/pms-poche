@@ -58,10 +58,10 @@ Le **profil** (« Petit atelier fromager en remise directe ») n'est pas stocké
 ### Plan (ce qui est prévu) : alimente « Mes relevés »
 | Table | Contenu | Ajouts v2 |
 |---|---|---|
-| `equipment` | Enceintes, `min_temp`, `max_temp` | · |
-| `cleaning_plan` | Tâches : `zone`, `frequency` (`jour`/`semaine`/`mois`/`utilisation`/**`fabrication`**), `product` | **`method`**, **`assignee`** |
-| **`instruments`** | Thermomètres, pH-mètre : `kind`, `tolerance`, `frequency`, `equipment_id` (thermomètre d'une enceinte), `status` (`ok`/`a_regler`) | nouvelle |
-| **`analysis_plan`** | « Analyse mensuelle » : `label`, `target_kind`, `germs`, `per_month`, `lab`, **`every_months`** (1 = chaque mois, 3 = trimestriel…) | nouvelle |
+| `equipment` | Enceintes, `min_temp`, `max_temp` | **`description`** |
+| `cleaning_plan` | Tâches (`method` = description libre) : `zone`, `frequency` (`jour`/`semaine`/`mois`/`utilisation`/**`fabrication`**), `product` | **`method`**, **`assignee`** |
+| **`instruments`** | Thermomètres, pH-mètre : `kind`, `tolerance`, `frequency`, `equipment_id` (thermomètre d'une enceinte), `status` (`ok`/`a_regler`), **`description`** | nouvelle |
+| **`analysis_plan`** | « Analyse mensuelle » : `label`, `target_kind`, `germs`, `per_month`, `lab`, **`every_months`** (1 = chaque mois, 3 = trimestriel…), **`description`** | nouvelle |
 | **`controls`** | Plans de maintenance, de gestion des nuisibles et autres contrôles : `kind` (`maintenance`/`nuisibles`/`autre`), `label`, `frequency` (`jour`…`an`, `date` = une seule fois), `next_on` (date de passage, avancée à chaque relevé), `notes` (prestataire) | nouvelle |
 | **`setup_steps`** | Étapes de mise en place du PMS proposées au démarrage : `step_key`, `label`, `hint`, `status` (`todo`/`done`) | nouvelle |
 | **`team_members`** | Prénom + rôle : alimente la liste « Fait par » | nouvelle |

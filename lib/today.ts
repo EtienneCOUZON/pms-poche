@@ -21,7 +21,7 @@ export async function equipmentToday(uid: number) {
 export async function cleaningPlanToday(uid: number): Promise<PlanLine[]> {
   const d = today();
   const rows = await all<Omit<PlanLine, "due">>(
-    `SELECT p.id, p.zone, p.frequency, p.product,
+    `SELECT p.id, p.zone, p.frequency, COALESCE(NULLIF(p.method, ''), p.product) AS product,
        (SELECT MAX(created_at) FROM cleanings c WHERE c.plan_id = p.id AND c.cancelled_at IS NULL) AS last
      FROM cleaning_plan p WHERE p.user_id = ? AND p.archived = 0 ORDER BY p.id`,
     [uid],

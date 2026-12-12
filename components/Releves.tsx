@@ -101,7 +101,7 @@ export function CleanRow({ p, back, open }: { p: PlanLine; back: string; open?: 
       <form action={addCleaning} data-offline="cleaning" data-row={k}>
         <input type="hidden" name="plan_id" value={p.id} />
         <input type="hidden" name="back" value={back} />
-        {p.product && <p className="hint" style={{ marginTop: 0 }}>Produit : {p.product}</p>}
+        {p.product && <p className="hint" style={{ marginTop: 0 }}>{p.product}</p>}
         <Conform id={k} />
         <Author id={`${k}-a`} />
         <button className="btn" type="submit">Enregistrer</button>

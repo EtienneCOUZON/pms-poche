@@ -281,7 +281,7 @@ export async function addEquipment(f: FormData) {
   const max = numOrNull(f, "max_temp");
   const ret = back(f, "/releves");
   if (!name || min === null || max === null || min > max) go(ret, { erreur: "Nom, température mini et maxi obligatoires (mini ≤ maxi)." });
-  await run("INSERT INTO equipment (user_id, name, min_temp, max_temp) VALUES (?, ?, ?, ?)", [s.uid, name, min, max]);
+  await run("INSERT INTO equipment (user_id, name, min_temp, max_temp, description) VALUES (?, ?, ?, ?, ?)", [s.uid, name, min, max, txt(f, "description")]);
   done(ret, `Enceinte « ${name} » ajoutée.`);
 }
 

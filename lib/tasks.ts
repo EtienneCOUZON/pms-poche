@@ -2,14 +2,14 @@ import { all, one } from "@/lib/db";
 import { today } from "@/lib/dates";
 import { cleaningPlanToday, equipmentToday, type Eq, type PlanLine } from "@/lib/today";
 
-export type InstrumentDue = { id: number; name: string; kind: string; tolerance: number; frequency: string; status: string; last: string | null; due: boolean };
-export type AnalysisDue = { id: number; label: string; per_month: number; every_months: number; done: number; left: number };
+export type InstrumentDue = { id: number; name: string; description: string; kind: string; tolerance: number; frequency: string; status: string; last: string | null; due: boolean };
+export type AnalysisDue = { id: number; label: string; description: string; per_month: number; every_months: number; done: number; left: number };
 
 /** Instruments de mesure et leur contrôle : « à faire » selon la fréquence (mois, ou avant chaque utilisation) */
 export async function instrumentsToday(uid: number): Promise<InstrumentDue[]> {
   const d = today();
   const rows = await all<Omit<InstrumentDue, "due">>(
-    `SELECT i.id, i.name, i.kind, i.tolerance, i.frequency, i.status,
+    `SELECT i.id, i.name, i.description, i.kind, i.tolerance, i.frequency, i.status,
        (SELECT MAX(created_at) FROM instrument_checks c WHERE c.instrument_id = i.id AND c.cancelled_at IS NULL) AS last
      FROM instruments i WHERE i.user_id = ? AND i.archived = 0 ORDER BY i.id`,
     [uid],
@@ -23,8 +23,8 @@ export async function instrumentsToday(uid: number): Promise<InstrumentDue[]> {
 /** Plan d'analyses : prélèvements restant à faire (ce mois, ou sur la période pour une analyse trimestrielle, annuelle…) */
 export async function analysesDue(uid: number): Promise<AnalysisDue[]> {
   const d = today();
-  const plan = await all<{ id: number; label: string; per_month: number; every_months: number }>(
-    "SELECT id, label, per_month, every_months FROM analysis_plan WHERE user_id = ? AND archived = 0 ORDER BY id",
+  const plan = await all<{ id: number; label: string; description: string; per_month: number; every_months: number }>(
+    "SELECT id, label, description, per_month, every_months FROM analysis_plan WHERE user_id = ? AND archived = 0 ORDER BY id",
     [uid],
   );
   const out: AnalysisDue[] = [];

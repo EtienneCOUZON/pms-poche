@@ -7,6 +7,69 @@ import { getProfile, profileTitle, statutNote } from "@/lib/profile";
 import { EVERY_LABEL, FLEX_SEUILS, STATUT_CARD, defaultsFor, isVegetalOnly, stepsFor } from "@/lib/onboarding";
 import { finishOnboarding, saveActivite, saveEtapes, saveFilieres } from "@/app/actions/plan";
 import { Flash, type Msg } from "@/components/ui";
+import DynList from "@/components/DynList";
+
+/* Encadrés de l'étape 4 : champs aux noms répétés (lus dans l'ordre), sans identifiant pour pouvoir être dupliqués */
+const fr = (n: number) => String(n).replace(".", ",");
+
+function EqRow({ name = "", min = 0, max = 4, desc = "" }: { name?: string; min?: number; max?: number; desc?: string }) {
+  return (
+    <>
+      <input className="vname" name="eq_name" defaultValue={name} placeholder="ex. Cave d'affinage" aria-label="Nom de l'enceinte" />
+      <div className="row">
+        <label>Mini (°C)<input name="eq_min" inputMode="decimal" defaultValue={fr(min)} /></label>
+        <label>Maxi (°C)<input name="eq_max" inputMode="decimal" defaultValue={fr(max)} /></label>
+      </div>
+      <input className="vdesc" name="eq_desc" defaultValue={desc} placeholder="Description (facultatif)" aria-label="Description" />
+    </>
+  );
+}
+
+function ClRow({ zone = "", freq = "jour", desc = "" }: { zone?: string; freq?: string; desc?: string }) {
+  return (
+    <>
+      <input className="vname" name="cl_zone" defaultValue={zone} placeholder="ex. Murs de la fromagerie" aria-label="Zone à nettoyer" />
+      <select name="cl_freq" defaultValue={freq} aria-label="Fréquence">
+        {Object.entries(FREQUENCES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+      </select>
+      <input className="vdesc" name="cl_desc" defaultValue={desc} placeholder="Description (facultatif)" aria-label="Description" />
+    </>
+  );
+}
+
+function InRow({ name = "", kind = "thermometre", tol = 1, freq = "mois", desc = "" }: { name?: string; kind?: string; tol?: number; freq?: string; desc?: string }) {
+  return (
+    <>
+      <input className="vname" name="in_name" defaultValue={name} placeholder="ex. Thermomètre sonde" aria-label="Instrument" />
+      <div className="row">
+        <label>Type
+          <select name="in_kind" defaultValue={kind}>
+            {Object.entries(INSTRUMENT_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </label>
+        <label>Écart toléré<input name="in_tol" inputMode="decimal" defaultValue={fr(tol)} /></label>
+      </div>
+      <label>Contrôle
+        <select name="in_freq" defaultValue={freq}><option value="mois">Chaque mois</option><option value="utilisation">Avant chaque utilisation</option></select>
+      </label>
+      <input className="vdesc" name="in_desc" defaultValue={desc} placeholder="Description (facultatif)" aria-label="Description" />
+    </>
+  );
+}
+
+function AnRow({ label = "", kind = "produit", germs = "", every = 1, desc = "" }: { label?: string; kind?: string; germs?: string; every?: number; desc?: string }) {
+  return (
+    <>
+      <input className="vname" name="an_label" defaultValue={label} placeholder="ex. Analyse des yaourts" aria-label="Analyse" />
+      <input type="hidden" name="an_kind" value={kind} />
+      <input type="hidden" name="an_germs" value={germs} />
+      <select name="an_every" defaultValue={String(every)} aria-label="Fréquence">
+        {Object.entries(EVERY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+      </select>
+      <input className="vdesc" name="an_desc" defaultValue={desc} placeholder="Description (facultatif)" aria-label="Description" />
+    </>
+  );
+}
 
 const FILIERE_HINT: Record<string, string> = {
   lait: "Fromages, yaourts, crème, beurre, lait",
@@ -188,81 +251,39 @@ export default async function Demarrage({ searchParams }: { searchParams: Promis
       <Head n={4} />
       <Link href={`/demarrage?etape=3&refaire=1`} className="back-link">← Retour</Link>
       <h1>Vos valeurs de départ</h1>
-      <p className="sub">Nous avons pré-rempli avec les repères de votre secteur. Modifiez ce qui est différent chez vous, décochez ce que vous ne voulez pas.</p>
+      <p className="sub">Pré-rempli avec les valeurs recommandées pour votre secteur. Ajustez-les, retirez avec la croix, ajoutez avec « + Ajouter ».</p>
       <Flash ok={sp.ok} erreur={sp.erreur} />
       <form action={finishOnboarding}>
-        <input type="hidden" name="n_eq" value={d.equipment.length} />
-        <input type="hidden" name="n_cl" value={d.cleaning.length} />
-        <input type="hidden" name="n_in" value={d.instruments.length} />
-        <input type="hidden" name="n_an" value={d.analysis.length} />
-
-        {d.equipment.length > 0 && (
-          <>
-            <h2>Températures à relever</h2>
-            <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>Chaque enceinte reçoit aussi un thermomètre à contrôler chaque mois.</p>
-            {d.equipment.map((e, i) => (
-              <div key={e.name} className="vrow">
-                <label className="vh"><input type="checkbox" name={`eq${i}_use`} defaultChecked /><input name={`eq${i}_name`} defaultValue={e.name} aria-label="Nom de l'enceinte" /></label>
-                <div className="row">
-                  <div><label htmlFor={`eq${i}_min`}>Mini (°C)</label><input id={`eq${i}_min`} name={`eq${i}_min`} inputMode="decimal" defaultValue={String(e.min).replace(".", ",")} /></div>
-                  <div><label htmlFor={`eq${i}_max`}>Maxi (°C)</label><input id={`eq${i}_max`} name={`eq${i}_max`} inputMode="decimal" defaultValue={String(e.max).replace(".", ",")} /></div>
-                </div>
-                <p className="meta">{e.hint}</p>
-              </div>
-            ))}
-          </>
-        )}
+        <h2>Températures à relever</h2>
+        <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>Chaque enceinte reçoit aussi un thermomètre à contrôler chaque mois.</p>
+        <DynList
+          add="Ajouter une enceinte"
+          items={d.equipment.map((e) => <EqRow key={e.name} name={e.name} min={e.min} max={e.max} desc={e.hint} />)}
+          blank={<EqRow />}
+        />
 
         <h2 style={{ marginTop: 18 }}>Plan de nettoyage</h2>
-        <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>Quoi, et à quelle fréquence. Les produits se précisent ensuite dans « Mon plan ».</p>
-        {d.cleaning.map((c, i) => (
-          <div key={c.zone} className="vrow">
-            <label className="vh"><input type="checkbox" name={`cl${i}_use`} defaultChecked /><input name={`cl${i}_zone`} defaultValue={c.zone} aria-label="Zone à nettoyer" /></label>
-            <input type="hidden" name={`cl${i}_product`} value={c.product} />
-            <input type="hidden" name={`cl${i}_method`} value={c.method} />
-            <select name={`cl${i}_freq`} defaultValue={c.freq} aria-label="Fréquence">
-              {Object.entries(FREQUENCES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-            {c.method && <p className="meta">{c.product ? `${c.product} · ` : ""}{c.method}</p>}
-          </div>
-        ))}
+        <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>Quoi, et à quelle fréquence.</p>
+        <DynList
+          add="Ajouter un nettoyage"
+          items={d.cleaning.map((c) => <ClRow key={c.zone} zone={c.zone} freq={c.freq} desc={[c.product, c.method].filter(Boolean).join(" · ")} />)}
+          blank={<ClRow />}
+        />
 
-        {d.instruments.length > 0 && (
-          <>
-            <h2 style={{ marginTop: 18 }}>Instruments de mesure</h2>
-            {d.instruments.map((n, i) => (
-              <div key={n.name} className="vrow">
-                <label className="vh"><input type="checkbox" name={`in${i}_use`} defaultChecked /><input name={`in${i}_name`} defaultValue={n.name} aria-label="Instrument" /></label>
-                <input type="hidden" name={`in${i}_kind`} value={n.kind} />
-                <div className="row">
-                  <div><label htmlFor={`in${i}_tol`}>Écart toléré</label><input id={`in${i}_tol`} name={`in${i}_tol`} inputMode="decimal" defaultValue={String(n.tol).replace(".", ",")} /></div>
-                  <div><label htmlFor={`in${i}_freq`}>Contrôle</label>
-                    <select id={`in${i}_freq`} name={`in${i}_freq`} defaultValue={n.freq}><option value="mois">Chaque mois</option><option value="utilisation">Avant chaque utilisation</option></select>
-                  </div>
-                </div>
-                <p className="meta">{INSTRUMENT_KINDS[n.kind]} · {n.hint}</p>
-              </div>
-            ))}
-          </>
-        )}
+        <h2 style={{ marginTop: 18 }}>Instruments de mesure</h2>
+        <DynList
+          add="Ajouter un instrument"
+          items={d.instruments.map((n) => <InRow key={n.name} name={n.name} kind={n.kind} tol={n.tol} freq={n.freq} desc={n.hint} />)}
+          blank={<InRow />}
+        />
 
-        {d.analysis.length > 0 && (
-          <>
-            <h2 style={{ marginTop: 18 }}>Plan d&apos;analyses</h2>
-            <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>Fréquences courantes pour un petit atelier : à adapter avec votre laboratoire. Après un mauvais résultat, on renforce.</p>
-            {d.analysis.map((a, i) => (
-              <div key={a.label} className="vrow">
-                <label className="vh"><input type="checkbox" name={`an${i}_use`} defaultChecked /><input name={`an${i}_label`} defaultValue={a.label} aria-label="Analyse" /></label>
-                <input type="hidden" name={`an${i}_kind`} value={a.kind} />
-                <input type="hidden" name={`an${i}_germs`} value={a.germs} />
-                <select name={`an${i}_every`} defaultValue={String(a.every)} aria-label="Fréquence">
-                  {Object.entries(EVERY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </select>
-                <p className="meta">{a.germs ? `${a.germs} · ` : ""}{a.hint}</p>
-              </div>
-            ))}
-          </>
-        )}
+        <h2 style={{ marginTop: 18 }}>Plan d&apos;analyses</h2>
+        <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>Fréquences courantes pour un petit atelier : à adapter avec votre laboratoire. Après un mauvais résultat, on renforce.</p>
+        <DynList
+          add="Ajouter une analyse"
+          items={d.analysis.map((a) => <AnRow key={a.label} label={a.label} kind={a.kind} germs={a.germs} every={a.every} desc={[a.germs, a.hint].filter(Boolean).join(" · ")} />)}
+          blank={<AnRow />}
+        />
         {p.filieres.length === 1 && p.filieres[0] === "oeufs" && (
           <p className="meta">Œufs coquille : pas d&apos;analyse en routine. La maîtrise passe par l&apos;élevage, le mirage et l&apos;état des coquilles.</p>
         )}

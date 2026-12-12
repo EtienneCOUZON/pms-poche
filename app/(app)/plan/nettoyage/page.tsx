@@ -28,7 +28,7 @@ export default async function PlanNettoyage({ searchParams }: { searchParams: Ms
               <li key={r.id}>
                 <span>
                   <b>{r.zone}</b>
-                  <div className="meta">{[r.product, r.method].filter(Boolean).join(", ") || "Produit non précisé"}{r.assignee ? ` · ${r.assignee}` : ""}</div>
+                  {(r.method || r.product || r.assignee) && <div className="meta">{[r.method || r.product, r.assignee].filter(Boolean).join(" · ")}</div>}
                 </span>
                 <form action={archiveCleaningPlan}>
                   <input type="hidden" name="id" value={r.id} />
@@ -65,10 +65,8 @@ export default async function PlanNettoyage({ searchParams }: { searchParams: Ms
               )}
             </div>
           </div>
-          <label htmlFor="product">Produit</label>
-          <input id="product" name="product" placeholder="ex. détergent chloré" />
-          <label htmlFor="method">Méthode</label>
-          <input id="method" name="method" placeholder="ex. brosse, raclette, rinçage" />
+          <label htmlFor="method">Description</label>
+          <input id="method" name="method" placeholder="facultatif" />
           <button className="btn" type="submit">Ajouter au plan</button>
         </form>
       </section>

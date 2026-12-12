@@ -356,6 +356,10 @@ const MIGRATIONS = [
   `ALTER TABLE cleanings ADD COLUMN conform INTEGER NOT NULL DEFAULT 1`,
   // Fiche atelier : description courte de l'activité
   `ALTER TABLE users ADD COLUMN description TEXT NOT NULL DEFAULT ''`,
+  // Description libre (pré-remplie au démarrage avec le repère du secteur)
+  `ALTER TABLE equipment ADD COLUMN description TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE instruments ADD COLUMN description TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE analysis_plan ADD COLUMN description TEXT NOT NULL DEFAULT ''`,
 ];
 
 /** Tables rattachées à un compte (colonne user_id) : effacées avec lui quand un administrateur supprime le compte */
