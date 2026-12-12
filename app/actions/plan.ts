@@ -117,7 +117,7 @@ export async function finishOnboarding(f: FormData) {
     }
   }
   await run("UPDATE users SET onboarded = 1 WHERE id = ?", [uid]);
-  done(txt(f, "next") === "recette" ? "/recettes" : "/", "Votre PMS est mis en place. Vous pouvez tout ajuster dans « Mon plan ».");
+  done(txt(f, "next") === "recette" ? "/recettes/nouvelle?premiere=1" : "/", "Votre PMS est mis en place. Créez maintenant votre premier produit.");
 }
 
 /* ---------------- Équipe ---------------- */

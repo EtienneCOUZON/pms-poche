@@ -95,62 +95,64 @@ function recipeFields(f: FormData) {
   };
 }
 
-export async function addRecipe(f: FormData) {
+/**
+ * Fiche produit et ses points à surveiller, enregistrés ensemble (création ou modification).
+ * Les points sont remplacés : les lots déjà fabriqués gardent leurs valeurs (copiées dans batch_checks).
+ * Première fiche après le démarrage (first) : retour sur « Mes relevés ».
+ */
+export async function saveRecipe(f: FormData) {
   const s = await requireUser();
+  const id = Number(txt(f, "id")) || 0;
+  const first = txt(f, "first") === "1";
+  const form = id ? `/recettes/${id}` : `/recettes/nouvelle${first ? "?premiere=1" : ""}`;
   const r = recipeFields(f);
-  if (!r.name) go("/recettes", { erreur: "Donnez un nom à la recette." });
-  const res = await run(
-    `INSERT INTO recipes (user_id, name, code, ingredients, allergens, dlc_days, dlc_type, storage, net_weight, raw_milk)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [s.uid, r.name, r.code, r.ingredients, r.allergens, r.dlc_days, r.dlc_type, r.storage, r.net_weight, r.raw_milk],
-  );
-  done(`/recettes/${Number(res.lastInsertRowid)}`, `Recette « ${r.name} » créée. Ajoutez ses points à surveiller si besoin.`);
-}
+  if (!r.name) go(form, { erreur: "Donnez un nom au produit." });
 
-export async function updateRecipe(f: FormData) {
-  const s = await requireUser();
-  const id = Number(txt(f, "id"));
-  const r = recipeFields(f);
-  if (!r.name) go(`/recettes/${id}`, { erreur: "Donnez un nom à la recette." });
-  await run(
-    `UPDATE recipes SET name = ?, code = ?, ingredients = ?, allergens = ?, dlc_days = ?, dlc_type = ?, storage = ?, net_weight = ?, raw_milk = ?
-     WHERE id = ? AND user_id = ?`,
-    [r.name, r.code, r.ingredients, r.allergens, r.dlc_days, r.dlc_type, r.storage, r.net_weight, r.raw_milk, id, s.uid],
-  );
-  done(`/recettes/${id}`, "Recette mise à jour. Les lots déjà fabriqués gardent leurs informations.");
-}
+  // Points à surveiller : colonnes aux noms répétés, dans l'ordre
+  const col = (k: string) => f.getAll(k).map((v) => String(v).trim());
+  const dec = (v: string | undefined) => {
+    const n = Number(String(v ?? "").replace(",", "."));
+    return v && Number.isFinite(n) ? n : null;
+  };
+  const units = col("chk_unit"), mins = col("chk_min"), maxs = col("chk_max");
+  const checks = col("chk_name")
+    .map((name, i) => ({ name, unit: units[i] ?? "", min: dec(mins[i]), max: dec(maxs[i]) }))
+    .filter((c) => c.name)
+    .slice(0, 30);
+  const bad = checks.find((c) => c.min !== null && c.max !== null && c.min > c.max);
+  if (bad) go(form, { erreur: `« ${bad.name} » : le mini doit être inférieur au maxi.` });
 
-export async function addRecipeCheck(f: FormData) {
-  const s = await requireUser();
-  const id = Number(txt(f, "recipe_id"));
-  const rec = await one("SELECT id FROM recipes WHERE id = ? AND user_id = ?", [id, s.uid]);
-  const name = txt(f, "name");
-  if (!rec || !name) go(`/recettes/${id}`, { erreur: "Nommez le point à surveiller." });
-  const min = numOrNull(f, "min_val");
-  const max = numOrNull(f, "max_val");
-  if (min !== null && max !== null && min > max) go(`/recettes/${id}`, { erreur: "Le mini doit être inférieur au maxi." });
-  await run("INSERT INTO recipe_checks (user_id, recipe_id, name, unit, min_val, max_val) VALUES (?, ?, ?, ?, ?, ?)", [
-    s.uid,
-    id,
-    name,
-    txt(f, "unit"),
-    min,
-    max,
-  ]);
-  done(`/recettes/${id}`, `Point « ${name} » ajouté : il sera demandé à chaque fabrication.`);
-}
+  let rid = id;
+  if (id) {
+    const own = await one("SELECT id FROM recipes WHERE id = ? AND user_id = ?", [id, s.uid]);
+    if (!own) go("/recettes", { erreur: "Fiche introuvable." });
+    await run(
+      `UPDATE recipes SET name = ?, code = ?, ingredients = ?, allergens = ?, dlc_days = ?, dlc_type = ?, storage = ?, net_weight = ?, raw_milk = ?
+       WHERE id = ? AND user_id = ?`,
+      [r.name, r.code, r.ingredients, r.allergens, r.dlc_days, r.dlc_type, r.storage, r.net_weight, r.raw_milk, id, s.uid],
+    );
+  } else {
+    const res = await run(
+      `INSERT INTO recipes (user_id, name, code, ingredients, allergens, dlc_days, dlc_type, storage, net_weight, raw_milk)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [s.uid, r.name, r.code, r.ingredients, r.allergens, r.dlc_days, r.dlc_type, r.storage, r.net_weight, r.raw_milk],
+    );
+    rid = Number(res.lastInsertRowid);
+  }
+  await run("DELETE FROM recipe_checks WHERE recipe_id = ? AND user_id = ?", [rid, s.uid]);
+  for (const c of checks) {
+    await run("INSERT INTO recipe_checks (user_id, recipe_id, name, unit, min_val, max_val) VALUES (?, ?, ?, ?, ?, ?)", [s.uid, rid, c.name, c.unit, c.min, c.max]);
+  }
 
-export async function removeRecipeCheck(f: FormData) {
-  const s = await requireUser();
-  const id = Number(txt(f, "recipe_id"));
-  await run("DELETE FROM recipe_checks WHERE id = ? AND user_id = ?", [Number(txt(f, "check_id")), s.uid]);
-  done(`/recettes/${id}`, "Point retiré de la recette (les lots déjà fabriqués gardent leurs valeurs).");
+  if (first) done("/", `Fiche « ${r.name} » créée. Votre PMS est prêt.`);
+  if (!id) done("/recettes", `Fiche « ${r.name} » créée.`);
+  done(`/recettes/${rid}`, "Fiche produit enregistrée. Les lots déjà fabriqués gardent leurs informations.");
 }
 
 export async function archiveRecipe(f: FormData) {
   const s = await requireUser();
   await run("UPDATE recipes SET archived = 1 WHERE id = ? AND user_id = ?", [Number(txt(f, "id")), s.uid]);
-  done("/recettes", "Recette archivée.");
+  done("/recettes", "Produit archivé.");
 }
 
 /* ---------------- Fabrication ---------------- */

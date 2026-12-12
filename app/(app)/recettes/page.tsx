@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { all } from "@/lib/db";
-import { addRecipe } from "@/app/actions/saisies";
 import { Back, Flash, type Msg } from "@/components/ui";
-import RecipeFields from "@/components/RecipeForm";
 
 type R = { id: number; name: string; code: string; dlc_days: number; dlc_type: string; checks: number };
 
+/** Fiches produits : la liste, et le bouton pour en créer une */
 export default async function Recettes({ searchParams }: { searchParams: Msg }) {
   const s = await requireUser();
   const m = await searchParams;
@@ -17,9 +16,9 @@ export default async function Recettes({ searchParams }: { searchParams: Msg }) 
   );
   return (
     <>
-      <Back href="/menu" label="Menu" />
-      <h1>Recettes</h1>
-      <p className="sub">Une recette par produit. Elle sert aux fabrications, aux points à surveiller et aux étiquettes.</p>
+      <Back href="/plan" label="Mon plan" />
+      <h1>Fiches produits</h1>
+      <p className="sub">Une fiche par produit : fabrications, points à surveiller et étiquettes.</p>
       <Flash {...m} />
 
       {rows.length > 0 && (
@@ -40,13 +39,12 @@ export default async function Recettes({ searchParams }: { searchParams: Msg }) 
         </section>
       )}
 
-      <section className="card">
-        <h2>Nouvelle recette</h2>
-        <form action={addRecipe}>
-          <RecipeFields />
-          <button className="btn" type="submit">Créer la recette</button>
-        </form>
-      </section>
+      <Link href="/recettes/nouvelle" className="bigbtn">
+        <span className="ic" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
+        </span>
+        <span className="tx"><b>Nouvelle fiche produit</b></span>
+      </Link>
     </>
   );
 }

@@ -23,7 +23,7 @@ export default async function Fabrication({ searchParams }: { searchParams: Prom
         <section className="card">
           <h2>Commencez par une recette</h2>
           <p className="meta">Nom du produit, ingrédients, allergènes, durée de vie et points à surveiller : la recette sert ensuite à chaque fabrication et à l&apos;étiquette.</p>
-          <Link href="/recettes" className="btn">Créer ma première recette</Link>
+          <Link href="/recettes/nouvelle" className="btn">Créer ma première fiche produit</Link>
         </section>
       </>
     );
@@ -44,7 +44,7 @@ export default async function Fabrication({ searchParams }: { searchParams: Prom
             </Link>
           ))}
         </div>
-        <Link href="/recettes" className="btn ghost" style={{ marginTop: 16 }}>Gérer mes recettes</Link>
+        <Link href="/recettes" className="btn ghost" style={{ marginTop: 16 }}>Gérer mes fiches produits</Link>
       </>
     );
   }

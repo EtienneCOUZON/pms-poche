@@ -126,5 +126,5 @@ Les températures, nettoyages et contrôles visuels se notent sans réseau : le 
 | Fiche lot (bilan) | `/lots/[id]` | `batches`, `stock_moves`, `sales`, `batch_inputs`, `batch_checks` |
 | Étiquettes / Planche A4 | `/etiquettes`, `/etiquette/[id]` | inchangé |
 | Mon plan (Mon atelier, Plan de suivi, Fiche produit, volets hygiène / HACCP / traçabilité), Équipe | `/plan`, `/plan/equipe` | comptages + `team_members` |
-| Fiche produit | `/recettes` | inchangé |
+| Fiches produits : liste, création (`/recettes/nouvelle`, `?premiere=1` après le démarrage → retour sur « Mes relevés »), modification (`/recettes/[id]`) : fiche puis points à surveiller, enregistrés ensemble | `/recettes` | `recipes`, `recipe_checks` (remplacés à chaque enregistrement) |
 | Non-conformités / Signaler | `/non-conformites` | `nonconformities` |
