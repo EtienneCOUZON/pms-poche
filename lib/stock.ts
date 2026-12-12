@@ -42,12 +42,12 @@ export async function lotBilan(uid: number, batchId: number): Promise<Bilan> {
   };
 }
 
-export type LotStock = { id: number; code: string; name: string; dlc: string; made_on: string; qty_made: number | null; blocked: number; stock: number | null };
+export type LotStock = { id: number; code: string; name: string; dlc: string; made_on: string; qty_made: number | null; blocked: number; sold_out: number; stock: number | null };
 
 /** Lots avec leur stock théorique (null si la quantité fabriquée n'a pas été chiffrée), du plus ancien au plus récent */
 export async function lotsWithStock(uid: number): Promise<LotStock[]> {
   return all<LotStock>(
-    `SELECT b.id, b.code, r.name, b.dlc, b.made_on, b.qty_made, b.blocked,
+    `SELECT b.id, b.code, r.name, b.dlc, b.made_on, b.qty_made, b.blocked, b.sold_out,
        CASE WHEN b.qty_made IS NULL THEN NULL ELSE b.qty_made
          - COALESCE((SELECT SUM(m.quantity) FROM stock_moves m WHERE m.batch_id = b.id AND m.cancelled_at IS NULL AND m.kind != 'inventaire'), 0)
          - COALESCE((SELECT SUM(s.qty_num) FROM sales s WHERE s.batch_id = b.id AND s.cancelled_at IS NULL), 0) END AS stock

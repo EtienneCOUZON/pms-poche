@@ -387,6 +387,15 @@ export async function toggleBlock(f: FormData) {
   done(back(f, `/lots/${id}`), on ? "Lot bloqué : il n'est plus proposé à la vente." : "Lot débloqué.");
 }
 
+/** Statut du lot : en stock ou épuisé (il n'est alors plus proposé à la sortie) */
+export async function setSoldOut(f: FormData) {
+  const s = await requireUser();
+  const id = Number(txt(f, "id"));
+  const on = txt(f, "sold_out") === "1";
+  await run("UPDATE batches SET sold_out = ? WHERE id = ? AND user_id = ?", [on ? 1 : 0, id, s.uid]);
+  done(back(f, `/lots/${id}`), on ? "Lot passé en épuisé." : "Lot remis en stock.");
+}
+
 /* ---------------- Plans de maintenance, nuisibles, autres contrôles ---------------- */
 
 export async function addControl(f: FormData) {

@@ -21,7 +21,7 @@ export default async function Sortie({ searchParams }: { searchParams: Promise<{
     all<{ id: number; name: string; distance_km: number | null }>("SELECT id, name, distance_km FROM clients WHERE user_id = ? ORDER BY name", [s.uid]),
     getProfile(s.uid),
   ]);
-  const avail = lots.filter((l) => !l.blocked && (l.stock === null || l.stock > 0));
+  const avail = lots.filter((l) => !l.blocked && !l.sold_out && (l.stock === null || l.stock > 0));
   const here = `/sortie?type=${type}`;
 
   // Dérogation à l'agrément : part de la production livrée aux pros ce mois (plafond 30 %)

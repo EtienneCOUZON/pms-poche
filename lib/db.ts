@@ -377,6 +377,8 @@ const MIGRATIONS = [
   `ALTER TABLE batches ADD COLUMN qty_made INTEGER`,
   `ALTER TABLE batches ADD COLUMN milk_l REAL`,
   `ALTER TABLE batches ADD COLUMN blocked INTEGER NOT NULL DEFAULT 0`,
+  // Lot marqué épuisé à la main (plus rien en stock, même sans quantités chiffrées)
+  `ALTER TABLE batches ADD COLUMN sold_out INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE sales ADD COLUMN qty_num INTEGER`,
   `ALTER TABLE sales ADD COLUMN bl_no TEXT NOT NULL DEFAULT ''`,
   // Plan de nettoyage : méthode et personne responsable

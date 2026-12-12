@@ -7,13 +7,13 @@ import { CancelForm, CancelledNote, Flash, type Msg } from "@/components/ui";
 import SaleForm from "@/components/SaleForm";
 import { lotBilan } from "@/lib/stock";
 import { MOVE_KINDS } from "@/lib/ref";
-import { addMove, toggleBlock } from "@/app/actions/plan";
+import { addMove, setSoldOut, toggleBlock } from "@/app/actions/plan";
 import { Author } from "@/components/ui";
 
 type Lot = {
   id: number; code: string; made_on: string; dlc: string; quantity: string; raw_lots: string; notes: string; author: string;
   created_at: string; cancelled_at: string | null; cancel_reason: string | null; name: string; dlc_type: string;
-  blocked: number; qty_made: number | null; milk_l: number | null; cancelled_by: string;
+  blocked: number; sold_out: number; qty_made: number | null; milk_l: number | null; cancelled_by: string;
 };
 type Input = { id: number; product: string; lot: string; supplier: string; created_at: string };
 type Check = { name: string; unit: string; value: number; conform: number; min_val: number | null; max_val: number | null };
@@ -52,6 +52,8 @@ export default async function LotDetail({ params, searchParams }: { params: Prom
   const bilan = lot.qty_made ? await lotBilan(s.uid, lot.id) : null;
   const active = sales.filter((x) => !x.cancelled_at);
   const here = `/lots/${lot.id}`;
+  // Épuisé : marqué à la main, ou stock chiffré tombé à zéro
+  const soldOut = !!lot.sold_out || (bilan !== null && bilan.theoretical <= 0);
 
   return (
     <>
@@ -67,6 +69,16 @@ export default async function LotDetail({ params, searchParams }: { params: Prom
           <div className="stat"><span>Fabriqué le</span><b>{fr(lot.made_on)}</b></div>
           <div className="stat"><span>{lot.dlc_type}</span><b>{fr(lot.dlc)}</b></div>
         </div>
+        {!lot.cancelled_at && (
+          <form action={setSoldOut} className="lotstatus">
+            <input type="hidden" name="id" value={lot.id} />
+            <input type="hidden" name="back" value={here} />
+            <span>Statut</span>
+            <b className={`pill ${soldOut ? "grey" : ""}`}>{soldOut ? "Épuisé" : "En stock"}</b>
+            <input type="hidden" name="sold_out" value={lot.sold_out ? "0" : "1"} />
+            <button className="btn small ghost" type="submit">{lot.sold_out ? "Remettre en stock" : "Passer en épuisé"}</button>
+          </form>
+        )}
         <ul className="list" style={{ marginTop: 12 }}>
           {lot.quantity && <li><span className="meta">Quantité</span><span>{lot.quantity}</span></li>}
           {checks.map((c, i) => (

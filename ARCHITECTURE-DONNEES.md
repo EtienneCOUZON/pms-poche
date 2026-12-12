@@ -99,7 +99,7 @@ Le **profil** (« Petit atelier fromager en remise directe ») n'est pas stocké
 | Table | Contenu | Ajouts v2 |
 |---|---|---|
 | `receptions` | **Entrée** : produit, lot fournisseur, DLC, T°, contrôle, décision | **`kind`** : `lait_ferme` · `matiere` (ingrédient) · `emballage` |
-| `batches` | **Lot fabriqué** : code `PA-AAMMJJ-NN`, DLC calculée | **`qty_made`**, **`milk_l`** (rendement), **`blocked`** |
+| `batches` | **Lot fabriqué** : code `PA-AAMMJJ-NN`, DLC calculée | **`qty_made`**, **`milk_l`** (rendement), **`blocked`**, **`sold_out`** (épuisé, à la main) |
 | `batch_inputs` | Quelles entrées sont dans quel lot (amont) | · |
 | `batch_checks` | Valeurs des points critiques relevées à la fabrication | · |
 | `sales` | **Vente pro** d'un lot à un client (aval, bon de livraison) | **`qty_num`** (quantité chiffrée), `bl_no` |

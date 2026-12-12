@@ -7,18 +7,18 @@ import { pendingPoints } from "@/lib/points";
 
 type Lot = {
   id: number; code: string; name: string; made_on: string; dlc: string; quantity: string; sales: number; cancelled_at: string | null;
-  blocked: number; stock: number | null;
+  blocked: number; sold_out: number; stock: number | null;
 };
 
 export default async function Lots({ searchParams }: { searchParams: Promise<{ q?: string; f?: string; ok?: string; erreur?: string }> }) {
   const s = await requireUser();
   const sp = await searchParams;
   const q = (sp.q ?? "").trim();
-  const filt = sp.f === "bloques" || sp.f === "tous" ? sp.f : "stock";
+  const filt = sp.f === "bloques" || sp.f === "epuises" || sp.f === "tous" ? sp.f : "stock";
   const like = `%${q}%`;
   // Recherche : numéro de lot, produit, matière première (saisie libre ou réception), client
   const lots = await all<Lot>(
-    `SELECT b.id, b.code, r.name, b.made_on, b.dlc, b.quantity, b.cancelled_at, b.blocked,
+    `SELECT b.id, b.code, r.name, b.made_on, b.dlc, b.quantity, b.cancelled_at, b.blocked, b.sold_out,
        CASE WHEN b.qty_made IS NULL THEN NULL ELSE b.qty_made
          - COALESCE((SELECT SUM(m.quantity) FROM stock_moves m WHERE m.batch_id = b.id AND m.cancelled_at IS NULL AND m.kind != 'inventaire'), 0)
          - COALESCE((SELECT SUM(x.qty_num) FROM sales x WHERE x.batch_id = b.id AND x.cancelled_at IS NULL), 0) END AS stock,
@@ -34,7 +34,12 @@ export default async function Lots({ searchParams }: { searchParams: Promise<{ q
   );
 
   const pending = await pendingPoints(s.uid);
-  const shown = q || filt === "tous" ? lots : filt === "bloques" ? lots.filter((l) => l.blocked) : lots.filter((l) => !l.cancelled_at && !l.blocked && (l.stock === null || l.stock > 0));
+  const empty = (l: Lot) => !!l.sold_out || (l.stock !== null && l.stock <= 0);
+  const shown =
+    q || filt === "tous" ? lots
+    : filt === "bloques" ? lots.filter((l) => l.blocked)
+    : filt === "epuises" ? lots.filter((l) => !l.cancelled_at && empty(l))
+    : lots.filter((l) => !l.cancelled_at && !l.blocked && !empty(l));
 
   return (
     <>
@@ -56,6 +61,7 @@ export default async function Lots({ searchParams }: { searchParams: Promise<{ q
       {!q && (
         <div className="seglist" aria-label="Filtre">
           <Link href="/lots" className={filt === "stock" ? "on" : ""}>En stock</Link>
+          <Link href="/lots?f=epuises" className={filt === "epuises" ? "on" : ""}>Épuisés</Link>
           <Link href="/lots?f=bloques" className={filt === "bloques" ? "on" : ""}>Bloqués</Link>
           <Link href="/lots?f=tous" className={filt === "tous" ? "on" : ""}>Tous</Link>
         </div>
@@ -74,7 +80,7 @@ export default async function Lots({ searchParams }: { searchParams: Promise<{ q
                     {l.name} · {fr(l.made_on)}{l.stock !== null ? ` · ${l.stock} en stock` : l.quantity ? ` · ${l.quantity}` : ""} · {Number(l.sales)} vente{Number(l.sales) > 1 ? "s" : ""}
                   </div>
                 </Link>
-                {l.blocked ? <span className="pill bad">Bloqué</span> : <span className="pill grey">DLC {fr(l.dlc)}</span>}
+                {l.blocked ? <span className="pill bad">Bloqué</span> : empty(l) ? <span className="pill grey">Épuisé</span> : <span className="pill grey">DLC {fr(l.dlc)}</span>}
               </li>
             ))}
           </ul>

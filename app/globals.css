@@ -521,3 +521,7 @@ h1 + .cat, .cat + h1 { margin-top: 2px; }
 form:has(#a-kind option[value="surface"]:checked) .recfield { display: none; }
 .dg-edit .check { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .dg-edit .check input { width: 20px; height: 20px; margin: 0; flex-shrink: 0; }
+/* Page d'un lot : statut en stock / épuisé */
+.lotstatus { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.lotstatus > span { color: var(--mut); font-size: 14px; }
+.lotstatus .btn { width: auto; margin: 0 0 0 auto; }
