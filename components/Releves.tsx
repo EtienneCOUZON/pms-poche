@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { addCleaning, addControlRecord, addDailyCheck, addReading } from "@/app/actions/saisies";
+import { addCleaning, addControlRecord, addReading } from "@/app/actions/saisies";
 import { Author } from "@/components/ui";
 import TempField from "@/components/TempField";
 import { fr, num, today } from "@/lib/dates";
@@ -106,39 +106,6 @@ export function CleanRow({ p, back, open }: { p: PlanLine; back: string; open?: 
         <Author id={`${k}-a`} />
         <button className="btn" type="submit">Enregistrer</button>
       </form>
-    </Row>
-  );
-}
-
-/** Contrôles visuels du jour (tenues, mains, locaux, étiquettes) */
-export function CheckRow({ check, back, open }: { check: { ok: number; notes: string; created_at: string } | null; back: string; open?: boolean }) {
-  const k = "v";
-  const state: State = !check ? "todo" : check.ok ? "done" : "bad";
-  return (
-    <Row
-      k={k}
-      state={state}
-      title="Contrôles visuels du jour"
-      open={open}
-      meta={check ? `${check.ok ? "RAS" : `Anomalie : ${check.notes}`} · à ${check.created_at.slice(11)}` : "Tenues, lavage des mains, locaux, étiquettes"}
-    >
-      <form action={addDailyCheck} data-offline="check" data-row={k}>
-        <input type="hidden" name="ok" value="1" />
-        <input type="hidden" name="back" value={back} />
-        <Author id={`${k}-a`} />
-        <button className="btn" type="submit">Tout est en ordre (RAS)</button>
-      </form>
-      <details className="sub-details">
-        <summary>Signaler une anomalie</summary>
-        <form action={addDailyCheck} data-offline="check" data-row={k}>
-          <input type="hidden" name="ok" value="0" />
-          <input type="hidden" name="back" value={back} />
-          <label htmlFor={`${k}-n`}>Ce qui ne va pas</label>
-          <input id={`${k}-n`} name="notes" placeholder="ex. tenue de travail sale, étiquettes sans DLC" required />
-          <Author id={`${k}-a2`} />
-          <button className="btn ghost" type="submit">Enregistrer l&apos;anomalie</button>
-        </form>
-      </details>
     </Row>
   );
 }

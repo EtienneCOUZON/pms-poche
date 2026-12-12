@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { today } from "@/lib/dates";
-import { dailyCheckToday, planToday } from "@/lib/tasks";
-import { AnalysisRow, CheckRow, CleanRow, ControlRow, InstrumentRow, TempRow } from "@/components/Releves";
+import { planToday } from "@/lib/tasks";
+import { AnalysisRow, CleanRow, ControlRow, InstrumentRow, TempRow } from "@/components/Releves";
 import { controlsToday, pending } from "@/lib/controles";
 import { fr } from "@/lib/dates";
 import { Flash, type Msg } from "@/components/ui";
@@ -21,7 +21,7 @@ export default async function Aujourdhui({ searchParams }: { searchParams: Msg }
   const m = await searchParams;
   const d = today();
 
-  const [plan, check, controls, wait] = await Promise.all([planToday(s.uid), dailyCheckToday(s.uid), controlsToday(s.uid), pending(s.uid)]);
+  const [plan, controls, wait] = await Promise.all([planToday(s.uid), controlsToday(s.uid), pending(s.uid)]);
 
   const tempsTodo = plan.equipments.filter((e) => e.value === null);
   // Les nettoyages « après chaque fabrication » dépendent des lots : ils restent dans le plan de nettoyage, pas dans la liste du jour
@@ -29,7 +29,7 @@ export default async function Aujourdhui({ searchParams }: { searchParams: Msg }
   const insDue = plan.instruments.filter((i) => i.due);
   const anaDue = plan.analyses.filter((a) => a.left > 0);
   const ctlDue = controls.filter((c) => c.due);
-  const left = tempsTodo.length + cleanDue.length + ctlDue.length + insDue.length + anaDue.length + (check ? 0 : 1);
+  const left = tempsTodo.length + cleanDue.length + ctlDue.length + insDue.length + anaDue.length;
   const waiting = wait.samples.length + wait.upcoming.length + wait.instruments.length;
   const KIND = { maintenance: "Maintenance", nuisibles: "Nuisibles", autre: "Contrôle" } as const;
 
@@ -54,7 +54,6 @@ export default async function Aujourdhui({ searchParams }: { searchParams: Msg }
             {tempsTodo.map((e) => <TempRow key={e.id} e={e} back="/" />)}
             {cleanDue.map((p) => <CleanRow key={p.id} p={p} back="/" />)}
             {ctlDue.map((c) => <ControlRow key={c.id} c={c} back="/" />)}
-            {!check && <CheckRow check={null} back="/" />}
             {insDue.map((i) => <InstrumentRow key={i.id} i={i} />)}
             {anaDue.map((a) => <AnalysisRow key={a.id} a={a} />)}
           </div>

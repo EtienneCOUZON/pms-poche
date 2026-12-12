@@ -3,7 +3,7 @@ import { today } from "@/lib/dates";
 import { cleaningPlanToday, equipmentToday, type Eq, type PlanLine } from "@/lib/today";
 
 export type InstrumentDue = { id: number; name: string; description: string; kind: string; tolerance: number; frequency: string; status: string; last: string | null; due: boolean };
-export type AnalysisDue = { id: number; label: string; description: string; per_month: number; every_months: number; done: number; left: number };
+export type AnalysisDue = { id: number; label: string; description: string; target_kind: string; per_month: number; every_months: number; done: number; left: number };
 
 /** Instruments de mesure et leur contrôle : « à faire » selon la fréquence (mois, ou avant chaque utilisation) */
 export async function instrumentsToday(uid: number): Promise<InstrumentDue[]> {
@@ -23,8 +23,8 @@ export async function instrumentsToday(uid: number): Promise<InstrumentDue[]> {
 /** Plan d'analyses : prélèvements restant à faire (ce mois, ou sur la période pour une analyse trimestrielle, annuelle…) */
 export async function analysesDue(uid: number): Promise<AnalysisDue[]> {
   const d = today();
-  const plan = await all<{ id: number; label: string; description: string; per_month: number; every_months: number }>(
-    "SELECT id, label, description, per_month, every_months FROM analysis_plan WHERE user_id = ? AND archived = 0 ORDER BY id",
+  const plan = await all<{ id: number; label: string; description: string; target_kind: string; per_month: number; every_months: number }>(
+    "SELECT id, label, description, target_kind, per_month, every_months FROM analysis_plan WHERE user_id = ? AND archived = 0 ORDER BY id",
     [uid],
   );
   const out: AnalysisDue[] = [];
@@ -64,12 +64,4 @@ export async function planToday(uid: number): Promise<Today> {
     analysesDue(uid),
   ]);
   return { equipments, cleaning, instruments, analyses };
-}
-
-/** Dernier contrôle visuel du jour (ou null s'il n'est pas fait) */
-export async function dailyCheckToday(uid: number) {
-  return one<{ ok: number; notes: string; created_at: string }>(
-    "SELECT ok, notes, created_at FROM daily_checks WHERE user_id = ? AND day = ? AND cancelled_at IS NULL ORDER BY id DESC LIMIT 1",
-    [uid, today()],
-  );
 }

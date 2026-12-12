@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { dailyCheckToday, planToday } from "@/lib/tasks";
+import { planToday } from "@/lib/tasks";
 import { controlsToday } from "@/lib/controles";
-import { AddRecord, AnalysisRow, CheckRow, CleanRow, ControlRow, InstrumentRow, TempRow } from "@/components/Releves";
+import { AddRecord, AnalysisRow, CleanRow, ControlRow, InstrumentRow, TempRow } from "@/components/Releves";
 import RelTabs from "@/components/RelTabs";
 import { Back, Flash } from "@/components/ui";
 
@@ -19,7 +19,7 @@ const Empty = ({ t }: { t: string }) => <p className="meta" style={{ margin: 0 }
 export default async function Releves({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string; onglet?: string }> }) {
   const s = await requireUser();
   const m = await searchParams;
-  const [plan, check, controls] = await Promise.all([planToday(s.uid), dailyCheckToday(s.uid), controlsToday(s.uid)]);
+  const [plan, controls] = await Promise.all([planToday(s.uid), controlsToday(s.uid)]);
   const { equipments: eqs, cleaning, instruments, analyses } = plan;
   const of = (k: string) => controls.filter((c) => c.kind === k);
   const b = (k: string) => `/releves?onglet=${k}`;
@@ -29,7 +29,7 @@ export default async function Releves({ searchParams }: { searchParams: Promise<
     maintenance: of("maintenance").filter((c) => c.due).length,
     nuisibles: of("nuisibles").filter((c) => c.due).length,
     analyses: instruments.filter((i) => i.due).length + analyses.filter((a) => a.left > 0).length,
-    autre: of("autre").filter((c) => c.due).length + (check ? 0 : 1),
+    autre: of("autre").filter((c) => c.due).length,
   };
 
   const tabs = [
@@ -118,10 +118,7 @@ export default async function Releves({ searchParams }: { searchParams: Promise<
       content: (
         <>
           <section className="card">
-            <div className="rl-list">
-              <CheckRow check={check} back={b("autre")} />
-              {of("autre").map((c) => <ControlRow key={c.id} c={c} back={b("autre")} />)}
-            </div>
+            {of("autre").length === 0 ? <Empty t="Aucun relevé prévu." /> : <div className="rl-list">{of("autre").map((c) => <ControlRow key={c.id} c={c} back={b("autre")} />)}</div>}
           </section>
           <AddRecord kind="autre" back={b("autre")} />
           <Edit href="/plan/autres" t="Modifier le plan des autres relevés" />
