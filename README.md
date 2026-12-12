@@ -45,7 +45,7 @@ npm install
 npm run dev
 ```
 
-Ouvrir http://localhost:3000. Pour avoir la page Administration en local, lancer avec `ADMIN_EMAILS=ton@email.fr npm run dev`.
+Ouvrir http://localhost:3000. Le compte remi.lagorce@outlook.fr est administrateur permanent (`OWNERS` dans `lib/auth.ts`) ; les autres administrateurs se nomment depuis l'espace Admin. En local, `ADMIN_EMAILS=ton@email.fr npm run dev` donne aussi les droits.
 
 ## Mettre en ligne sur Vercel
 
@@ -57,7 +57,7 @@ Ouvrir http://localhost:3000. Pour avoir la page Administration en local, lancer
    | `TURSO_DATABASE_URL` | `libsql://pms-poche-etiennec6938.aws-eu-central-1.turso.io` |
    | `TURSO_AUTH_TOKEN` | le jeton créé dans Turso (bouton *Create Token* de la base) |
    | `AUTH_SECRET` | une longue phrase au hasard (32 caractères minimum), à garder secrète |
-   | `ADMIN_EMAILS` | ton e-mail (plusieurs séparés par des virgules) : donne accès à la page Administration |
+   | `ADMIN_EMAILS` | facultatif : e-mails administrateurs permanents en plus de ceux de `lib/auth.ts` (séparés par des virgules) |
    | `SMTP_HOST` | `mail.infomaniak.com` |
    | `SMTP_PORT` | `465` |
    | `SMTP_USER` | `contact@ecla-etudes.com` |

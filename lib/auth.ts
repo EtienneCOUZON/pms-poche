@@ -1,6 +1,8 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
+import { one } from "@/lib/db";
 
 const COOKIE = "pms_session";
 const MAX_AGE = 60 * 60 * 24 * 30; // 30 jours
@@ -37,17 +39,20 @@ export async function destroySession() {
   jar.delete(COOKIE);
 }
 
-export async function getSession(): Promise<Session | null> {
+/** Session en cours. Un compte supprimé par un administrateur n'a plus de session, même si son cookie est encore valide. */
+export const getSession = cache(async (): Promise<Session | null> => {
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
   if (!token) return null;
+  let s: Session;
   try {
     const { payload } = await jwtVerify(token, secret());
-    return { uid: Number(payload.sub), farm: String(payload.farm), email: String(payload.email) };
+    s = { uid: Number(payload.sub), farm: String(payload.farm), email: String(payload.email) };
   } catch {
     return null;
   }
-}
+  return (await one("SELECT id FROM users WHERE id = ?", [s.uid])) ? s : null;
+});
 
 export async function requireUser(): Promise<Session> {
   const s = await getSession();
@@ -55,17 +60,25 @@ export async function requireUser(): Promise<Session> {
   return s;
 }
 
-/** Administrateurs : e-mails listés dans ADMIN_EMAILS (séparés par des virgules). */
-export function isAdmin(email: string) {
-  return (process.env.ADMIN_EMAILS || "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean)
-    .includes(email.toLowerCase());
+/** Administrateurs permanents : toujours admin, ne peuvent être ni rétrogradés ni supprimés depuis l'espace Admin */
+export const OWNERS = ["remi.lagorce@outlook.fr"];
+
+export function isOwner(email: string) {
+  const e = email.trim().toLowerCase();
+  const env = (process.env.ADMIN_EMAILS || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+  return OWNERS.includes(e) || env.includes(e);
 }
+
+/** Administrateur : administrateur permanent, ou nommé depuis l'espace Admin (users.is_admin) */
+export const isAdmin = cache(async (s: Session | null): Promise<boolean> => {
+  if (!s) return false;
+  if (isOwner(s.email)) return true;
+  const r = await one<{ is_admin: number }>("SELECT is_admin FROM users WHERE id = ?", [s.uid]);
+  return Number(r?.is_admin ?? 0) === 1;
+});
 
 export async function requireAdmin(): Promise<Session> {
   const s = await requireUser();
-  if (!isAdmin(s.email)) redirect("/");
+  if (!(await isAdmin(s))) redirect("/");
   return s;
 }

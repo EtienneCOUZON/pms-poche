@@ -325,7 +325,17 @@ const MIGRATIONS = [
   `ALTER TABLE nonconformities ADD COLUMN prevention TEXT NOT NULL DEFAULT ''`,
   // Analyses : lien avec le prélèvement d'origine
   `ALTER TABLE analyses ADD COLUMN sample_id INTEGER`,
+  // Administrateurs nommés depuis l'espace Admin
+  `ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0`,
 ];
+
+/** Tables rattachées à un compte (colonne user_id) : effacées avec lui quand un administrateur supprime le compte */
+export const USER_TABLES = [
+  "suppliers", "clients", "receptions", "recipes", "recipe_checks", "batches", "batch_inputs", "batch_checks", "sales",
+  "equipment", "readings", "cleaning_plan", "cleanings", "daily_checks", "nonconformities", "nonconformity_batches",
+  "analyses", "password_resets", "team_members", "instruments", "instrument_checks", "analysis_plan", "samples",
+  "stock_moves", "setup_steps", "offline_receipts",
+] as const;
 
 export async function getDb(): Promise<Client> {
   if (!client) {

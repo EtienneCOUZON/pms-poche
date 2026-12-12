@@ -13,10 +13,11 @@ import { openNcCount } from "@/lib/tasks";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await requireUser();
-  const [profile, openNC, lastNC] = await Promise.all([
+  const [profile, openNC, lastNC, admin] = await Promise.all([
     getProfile(s.uid),
     openNcCount(s.uid),
     one<{ id: number; description: string }>("SELECT id, description FROM nonconformities WHERE user_id = ? AND closed_at IS NULL ORDER BY id DESC LIMIT 1", [s.uid]),
+    isAdmin(s),
   ]);
   // Nouveau compte : les trois questions de démarrage préparent le plan
   if (!profile.onboarded) redirect("/demarrage");
@@ -32,9 +33,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <small>{s.farm}</small>
             </span>
           </Link>
-          <MenuDrawer farm={s.farm}>
-            <MenuContent admin={isAdmin(s.email)} />
-          </MenuDrawer>
+          <div className="top-actions">
+            {admin && <Link href="/admin" className="adminbtn">Admin</Link>}
+            <MenuDrawer farm={s.farm}>
+              <MenuContent />
+            </MenuDrawer>
+          </div>
         </div>
       </header>
       <NcBanner count={openNC} first={lastNC ? { id: Number(lastNC.id), description: String(lastNC.description) } : null} />

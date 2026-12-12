@@ -49,6 +49,7 @@ erDiagram
 | **`sells_to`** | `particuliers` · `proches` · `gros` (écran Démarrage 2) |
 | **`team_size`** | `petite` (1-2) · `moyenne` (3-5) · `grande` (6+) |
 | **`volume`** | `petit` · `moyen` · `grand` (lait par semaine) |
+| **`is_admin`** | 1 = administrateur nommé depuis l'espace Admin (les administrateurs permanents sont dans `lib/auth.ts`) |
 | **`flex`**, **`limits_ok`** | Flexibilité retenue au démarrage ; limites de la dérogation respectées (1/0) |
 
 Le **profil** (« Petit atelier fromager en remise directe ») n'est pas stocké : il se calcule (`lib/profile.ts`) à partir de `filieres`, `statut`, `team_size`. Statut proposé : `particuliers` → remise directe, `proches` → dérogation, `gros` → agréé.

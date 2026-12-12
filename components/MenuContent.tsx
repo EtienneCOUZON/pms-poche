@@ -38,12 +38,11 @@ const GROUPS: { h: string; links: L[] }[] = [
 ];
 
 /** Contenu du menu : affiché dans le menu plein écran (bouton ☰) et sur la page /menu */
-export default function MenuContent({ admin }: { admin: boolean }) {
-  const groups = admin ? [...GROUPS, { h: "Administration", links: [{ href: "/admin", t: "Administration", d: "Comptes et newsletter" }] }] : GROUPS;
+export default function MenuContent() {
   return (
     <>
       <InstallButton />
-      {groups.map((g) => (
+      {GROUPS.map((g) => (
         <section key={g.h} className="menu-group">
           <h2>{g.h}</h2>
           <div className="tiles">

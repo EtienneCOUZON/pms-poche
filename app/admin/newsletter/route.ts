@@ -4,7 +4,7 @@ import { getSession, isAdmin } from "@/lib/auth";
 // Export CSV des abonnés à la newsletter, à importer dans l'outil d'envoi (Infomaniak Newsletter)
 export async function GET() {
   const s = await getSession();
-  if (!s || !isAdmin(s.email)) return new Response("Accès refusé", { status: 403 });
+  if (!(await isAdmin(s))) return new Response("Accès refusé", { status: 403 });
   const rows = await all<{ email: string; farm_name: string; phone: string; filieres: string; created_at: string; newsletter_at: string | null }>(
     "SELECT email, farm_name, phone, filieres, created_at, newsletter_at FROM users WHERE newsletter = 1 ORDER BY created_at",
   );
