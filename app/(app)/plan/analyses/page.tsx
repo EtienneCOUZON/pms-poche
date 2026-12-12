@@ -6,8 +6,8 @@ import { EVERY_LABEL } from "@/lib/onboarding";
 import { Back, Flash, type Msg } from "@/components/ui";
 
 const KINDS = [
-  { key: "produit", title: "Produits", ph: "ex. Fromages frais" },
-  { key: "surface", title: "Surfaces", ph: "ex. Plans de travail (Listeria)" },
+  { key: "produit", title: "Produits" },
+  { key: "surface", title: "Surfaces" },
 ] as const;
 
 /** Plan de contrôle et d'analyse : analyses de produits et de surfaces, chacune avec sa fréquence */
@@ -44,25 +44,29 @@ export default async function PlanAnalyses({ searchParams }: { searchParams: Msg
                 ))}
               </ul>
             )}
-            <details className="sub-details">
-              <summary>Ajouter</summary>
-              <form action={addAnalysisPlan}>
-                <input type="hidden" name="back" value={ret} />
-                <input type="hidden" name="target_kind" value={k.key} />
-                <label htmlFor={`l-${k.key}`}>Intitulé</label>
-                <input id={`l-${k.key}`} name="label" placeholder={k.ph} required />
-                <label htmlFor={`e-${k.key}`}>Fréquence</label>
-                <select id={`e-${k.key}`} name="every_months" defaultValue="1">
-                  {Object.entries(EVERY_LABEL).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-                </select>
-                <label htmlFor={`d-${k.key}`}>Description</label>
-                <input id={`d-${k.key}`} name="description" placeholder="facultatif" />
-                <button className="btn" type="submit">Ajouter au plan</button>
-              </form>
-            </details>
           </section>
         );
       })}
+      <section className="card">
+        <h2>Ajouter une analyse</h2>
+        <form action={addAnalysisPlan}>
+          <input type="hidden" name="back" value={ret} />
+          <label htmlFor="a-kind">Catégorie</label>
+          <select id="a-kind" name="target_kind" defaultValue="produit">
+            <option value="produit">Produit</option>
+            <option value="surface">Surface</option>
+          </select>
+          <label htmlFor="a-label">Intitulé</label>
+          <input id="a-label" name="label" placeholder="ex. Fromages frais, ou Plans de travail" required />
+          <label htmlFor="a-every">Fréquence</label>
+          <select id="a-every" name="every_months" defaultValue="1">
+            {Object.entries(EVERY_LABEL).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+          </select>
+          <label htmlFor="a-desc">Description</label>
+          <input id="a-desc" name="description" placeholder="facultatif" />
+          <button className="btn" type="submit">Ajouter au plan</button>
+        </form>
+      </section>
       <p className="hint"><Link href="/analyses">Noter un prélèvement ou un résultat →</Link></p>
     </>
   );

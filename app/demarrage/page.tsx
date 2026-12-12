@@ -59,13 +59,20 @@ function InRow({ name = "", kind = "thermometre", tol = 1, freq = "mois", desc =
 function AnRow({ label = "", kind = "produit", germs = "", every = 1, desc = "" }: { label?: string; kind?: string; germs?: string; every?: number; desc?: string }) {
   return (
     <>
-      <input className="vname" name="an_label" defaultValue={label} placeholder="ex. Analyse des yaourts" aria-label="Analyse" />
-      <input type="hidden" name="an_kind" value={kind} />
+      <label style={{ margin: "0 40px 0 0" }}>Catégorie
+        <select name="an_kind" defaultValue={kind === "surface" ? "surface" : "produit"}>
+          <option value="produit">Produit</option>
+          <option value="surface">Surface</option>
+        </select>
+      </label>
       <input type="hidden" name="an_germs" value={germs} />
-      <select name="an_every" defaultValue={String(every)} aria-label="Fréquence">
-        {Object.entries(EVERY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-      </select>
-      <input className="vdesc" name="an_desc" defaultValue={desc} placeholder="Description (facultatif)" aria-label="Description" />
+      <label>Intitulé<input name="an_label" defaultValue={label} placeholder="ex. Analyse des yaourts" /></label>
+      <label>Fréquence
+        <select name="an_every" defaultValue={String(every)}>
+          {Object.entries(EVERY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </label>
+      <label>Description<input name="an_desc" defaultValue={desc} placeholder="facultatif" /></label>
     </>
   );
 }
