@@ -76,7 +76,12 @@ export default async function LotDetail({ params, searchParams }: { params: Prom
             <span>Statut</span>
             <b className={`pill ${soldOut ? "grey" : ""}`}>{soldOut ? "Épuisé" : "En stock"}</b>
             <input type="hidden" name="sold_out" value={lot.sold_out ? "0" : "1"} />
-            <button className="btn small ghost" type="submit">{lot.sold_out ? "Remettre en stock" : "Passer en épuisé"}</button>
+            {/* Épuisé parce que tout est sorti (stock chiffré à zéro) : rien à basculer */}
+            {soldOut && !lot.sold_out ? (
+              <span className="meta" style={{ marginLeft: "auto" }}>Tout est sorti</span>
+            ) : (
+              <button className="btn small ghost" type="submit">{lot.sold_out ? "Remettre en stock" : "Passer en épuisé"}</button>
+            )}
           </form>
         )}
         <ul className="list" style={{ marginTop: 12 }}>
