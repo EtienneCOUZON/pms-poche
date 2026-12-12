@@ -5,7 +5,8 @@ import TempField from "@/components/TempField";
 import { fr, num, today } from "@/lib/dates";
 import { FREQUENCES } from "@/lib/ref";
 import type { Eq, PlanLine } from "@/lib/today";
-import type { AnalysisDue, InstrumentDue } from "@/lib/tasks";
+import type { InstrumentDue } from "@/lib/tasks";
+import type { AnalysisTodo, ResultWait } from "@/lib/analyses";
 import { CONTROL_FREQ, type Control, type RecordKind } from "@/lib/controles";
 
 /**
@@ -28,11 +29,22 @@ function Dot({ state }: { state: State }) {
   );
 }
 
-function Head({ state, title, meta }: { state: State; title: string; meta: React.ReactNode }) {
+/** Catégorie affichée au-dessus du titre (sur « Mes relevés », où les relevés de toutes sortes sont mélangés) */
+export const CAT = {
+  temperature: "Maîtrise des températures",
+  nettoyage: "Nettoyage et désinfection",
+  maintenance: "Maintenance",
+  nuisibles: "Gestion des nuisibles",
+  analyse: "Contrôle et analyse",
+  autre: "Autre",
+} as const;
+
+function Head({ state, title, meta, cat }: { state: State; title: string; meta: React.ReactNode; cat?: string }) {
   return (
     <>
       <Dot state={state} />
       <span className="tx">
+        {cat && <span className="cat">{cat}</span>}
         <b>{title}</b>
         <span className="meta">{meta}</span>
         <span className="q">Noté hors ligne · envoi au retour du réseau</span>
@@ -42,17 +54,17 @@ function Head({ state, title, meta }: { state: State; title: string; meta: React
   );
 }
 
-function Row({ k, state, title, meta, open, children }: { k: string; state: State; title: string; meta: React.ReactNode; open?: boolean; children: React.ReactNode }) {
+function Row({ k, state, title, meta, cat, open, children }: { k: string; state: State; title: string; meta: React.ReactNode; cat?: string; open?: boolean; children: React.ReactNode }) {
   return (
     <details className={`rl ${state}`} id={k} data-row={k} open={open}>
-      <summary><Head state={state} title={title} meta={meta} /></summary>
+      <summary><Head state={state} title={title} meta={meta} cat={cat} /></summary>
       <div className="rl-body">{children}</div>
     </details>
   );
 }
 
 /** Température d'une enceinte */
-export function TempRow({ e, back, open }: { e: Eq; back: string; open?: boolean }) {
+export function TempRow({ e, back, open, cat }: { e: Eq; back: string; open?: boolean; cat?: boolean }) {
   const k = `t-${e.id}`;
   const state: State = e.value === null ? "todo" : e.conform ? "done" : "bad";
   const limits = `${num(e.min_temp)} à ${num(e.max_temp)} °C`;
@@ -61,6 +73,7 @@ export function TempRow({ e, back, open }: { e: Eq; back: string; open?: boolean
       k={k}
       state={state}
       title={e.name}
+      cat={cat ? CAT.temperature : undefined}
       open={open}
       meta={e.value === null ? `Température · ${limits}` : `${num(e.value)} °C à ${e.at?.slice(11)} · ${limits}`}
     >
@@ -91,13 +104,13 @@ export function Conform({ id }: { id: string }) {
 }
 
 /** Une ligne du plan de nettoyage */
-export function CleanRow({ p, back, open }: { p: PlanLine; back: string; open?: boolean }) {
+export function CleanRow({ p, back, open, cat }: { p: PlanLine; back: string; open?: boolean; cat?: boolean }) {
   const k = `c-${p.id}`;
   const doneToday = !!p.last && p.last.startsWith(today());
   const state: State = doneToday ? "done" : p.due ? "todo" : "none";
   const when = doneToday ? `Fait à ${p.last!.slice(11)}` : p.last ? `Dernier : ${fr(p.last.slice(0, 10))}` : "Jamais fait";
   return (
-    <Row k={k} state={state} title={p.zone} open={open} meta={`${FREQUENCES[p.frequency] ?? "Nettoyage"} · ${when}`}>
+    <Row k={k} state={state} title={p.zone} open={open} cat={cat ? CAT.nettoyage : undefined} meta={`${FREQUENCES[p.frequency] ?? "Nettoyage"} · ${when}`}>
       <form action={addCleaning} data-offline="cleaning" data-row={k}>
         <input type="hidden" name="plan_id" value={p.id} />
         <input type="hidden" name="back" value={back} />
@@ -111,37 +124,47 @@ export function CleanRow({ p, back, open }: { p: PlanLine; back: string; open?: 
 }
 
 /** Mesure de contrôle d'un instrument (formulaire sur la page Mesures) */
-export function InstrumentRow({ i }: { i: InstrumentDue }) {
+export function InstrumentRow({ i, cat }: { i: InstrumentDue; cat?: boolean }) {
   const doneToday = !!i.last && i.last.startsWith(today());
   const state: State = i.status === "a_regler" ? "bad" : doneToday ? "done" : i.due ? "todo" : "none";
   const freq = i.frequency === "utilisation" ? "avant chaque série de mesures" : "chaque mois";
   return (
     <Link href="/mesures" className={`rl ${state}`}>
-      <Head state={state} title={i.name} meta={`Mesure de contrôle · ${freq}${i.last ? ` · dernier : ${fr(i.last.slice(0, 10))}` : ""}`} />
+      <Head state={state} cat={cat ? CAT.analyse : undefined} title={i.name} meta={`Mesure de contrôle · ${freq}${i.last ? ` · dernier : ${fr(i.last.slice(0, 10))}` : ""}`} />
     </Link>
   );
 }
 
-/** Analyse prévue au plan (formulaire sur la page Analyses) */
-export function AnalysisRow({ a }: { a: AnalysisDue }) {
-  const state: State = a.left === 0 ? "done" : "todo";
-  const period = a.every_months > 1 ? `sur ${a.every_months} mois` : "ce mois";
+/** Analyse prévue au plan : ses prélèvements, à valider un par un */
+export function AnalysisRow({ a, cat }: { a: AnalysisTodo; cat?: boolean }) {
+  const meta = a.done > 0
+    ? `Prélèvements : ${a.done} sur ${a.total} validé${a.done > 1 ? "s" : ""}`
+    : `${a.total} prélèvement${a.total > 1 ? "s" : ""} à faire`;
   return (
-    <Link href={`/analyses?plan=${a.id}#prelevement`} className={`rl ${state}`}>
-      <Head state={state} title={a.label} meta={a.left === 0 ? `Analyse · faite ${period}` : `Analyse · ${a.left} prélèvement${a.left > 1 ? "s" : ""} à faire ${period}`} />
+    <Link href={`/analyses/prelevements/${a.id}`} className="rl todo">
+      <Head state="todo" cat={cat ? CAT.analyse : undefined} title={a.label} meta={meta} />
+    </Link>
+  );
+}
+
+/** Prélèvements faits : résultat de l'analyse attendu */
+export function ResultRow({ r, cat }: { r: ResultWait; cat?: boolean }) {
+  return (
+    <Link href={`/analyses/resultat/${r.id}`} className="rl none">
+      <Head state="none" cat={cat ? CAT.analyse : undefined} title={r.label} meta={`Résultat de l'analyse attendu · prélevé le ${fr(r.sent_on)}`} />
     </Link>
   );
 }
 
 /** Un contrôle prévu au plan (maintenance, nuisibles, autre) */
-export function ControlRow({ c, back }: { c: Control; back: string }) {
+export function ControlRow({ c, back, cat }: { c: Control; back: string; cat?: boolean }) {
   const k = `k-${c.id}`;
   const doneToday = !!c.last && c.last.startsWith(today());
   const state: State = doneToday ? (c.last_conform ? "done" : "bad") : c.due ? "todo" : "none";
   const when = c.next_on ? `Passage le ${fr(c.next_on)}` : CONTROL_FREQ[c.frequency] ?? "";
   const last = doneToday ? `Fait à ${c.last!.slice(11)}` : c.last ? `Dernier : ${fr(c.last.slice(0, 10))}` : "Jamais fait";
   return (
-    <Row k={k} state={state} title={c.label} meta={`${when} · ${last}`}>
+    <Row k={k} state={state} title={c.label} cat={cat ? CAT[c.kind] : undefined} meta={`${when} · ${last}`}>
       <form action={addControlRecord} data-offline="control" data-row={k}>
         <input type="hidden" name="control_id" value={c.id} />
         <input type="hidden" name="back" value={back} />

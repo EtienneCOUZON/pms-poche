@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { today } from "@/lib/dates";
+import { addDays, today } from "@/lib/dates";
 import { planToday } from "@/lib/tasks";
-import { AnalysisRow, CleanRow, ControlRow, InstrumentRow, TempRow } from "@/components/Releves";
-import { controlsToday, pending } from "@/lib/controles";
-import { fr } from "@/lib/dates";
+import { AnalysisRow, CleanRow, ControlRow, InstrumentRow, ResultRow, TempRow } from "@/components/Releves";
+import { analysisWork } from "@/lib/analyses";
+import { controlsToday } from "@/lib/controles";
 import { Flash, type Msg } from "@/components/ui";
 
 const DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
@@ -21,24 +21,23 @@ export default async function Aujourdhui({ searchParams }: { searchParams: Msg }
   const m = await searchParams;
   const d = today();
 
-  const [plan, controls, wait] = await Promise.all([planToday(s.uid), controlsToday(s.uid), pending(s.uid)]);
+  const [plan, controls, work] = await Promise.all([planToday(s.uid), controlsToday(s.uid), analysisWork(s.uid)]);
 
   const tempsTodo = plan.equipments.filter((e) => e.value === null);
-  // Les nettoyages « après chaque fabrication » dépendent des lots : ils restent dans le plan de nettoyage, pas dans la liste du jour
   // À faire aujourd'hui : ce qui est quotidien ou prévu à une date précise.
-  // En attente : ce qui est dû sur la semaine, le mois ou l'année, sans jour précis.
+  // En attente : ce qui est dû sur la semaine, le mois ou l'année sans jour précis, les résultats d'analyse attendus,
+  // les instruments à régler et les passages prévus dans les 30 jours.
+  // Les nettoyages « après chaque fabrication » dépendent des lots : ils restent dans le plan de nettoyage
   const cleanAll = plan.cleaning.filter((p) => p.due && p.frequency !== "fabrication");
   const cleanDue = cleanAll.filter((p) => p.frequency === "jour");
   const cleanLater = cleanAll.filter((p) => p.frequency !== "jour");
-  const ctlAll = controls.filter((c) => c.due);
-  const ctlDue = ctlAll.filter((c) => c.next_on || c.frequency === "jour");
-  const ctlLater = ctlAll.filter((c) => !c.next_on && c.frequency !== "jour");
-  const insDue = plan.instruments.filter((i) => i.due);
-  const anaDue = plan.analyses.filter((a) => a.left > 0);
+  const ctlDue = controls.filter((c) => c.due && (c.next_on || c.frequency === "jour"));
+  const ctlLater = controls.filter((c) => c.due && !c.next_on && c.frequency !== "jour");
+  const soon = addDays(d, 30);
+  const ctlSoon = controls.filter((c) => !c.due && c.next_on > d && c.next_on <= soon);
+  const ins = plan.instruments.filter((i) => i.due || i.status === "a_regler");
   const left = tempsTodo.length + cleanDue.length + ctlDue.length;
-  const later = cleanLater.length + ctlLater.length + insDue.length + anaDue.length;
-  const waiting = later + wait.samples.length + wait.upcoming.length + wait.instruments.length;
-  const KIND = { maintenance: "Maintenance", nuisibles: "Nuisibles", autre: "Contrôle" } as const;
+  const waiting = cleanLater.length + ctlLater.length + ins.length + work.todo.length + work.waiting.length + ctlSoon.length;
 
   return (
     <>
@@ -58,9 +57,9 @@ export default async function Aujourdhui({ searchParams }: { searchParams: Msg }
           </p>
         ) : (
           <div className="rl-list">
-            {tempsTodo.map((e) => <TempRow key={e.id} e={e} back="/" />)}
-            {cleanDue.map((p) => <CleanRow key={p.id} p={p} back="/" />)}
-            {ctlDue.map((c) => <ControlRow key={c.id} c={c} back="/" />)}
+            {tempsTodo.map((e) => <TempRow key={e.id} e={e} back="/" cat />)}
+            {cleanDue.map((p) => <CleanRow key={p.id} p={p} back="/" cat />)}
+            {ctlDue.map((c) => <ControlRow key={c.id} c={c} back="/" cat />)}
           </div>
         )}
       </section>
@@ -70,35 +69,14 @@ export default async function Aujourdhui({ searchParams }: { searchParams: Msg }
         {waiting === 0 ? (
           <p className="meta" style={{ margin: 0 }}>Rien en attente.</p>
         ) : (
-          <>
-          {later > 0 && (
-            <div className="rl-list">
-              {cleanLater.map((p) => <CleanRow key={p.id} p={p} back="/" />)}
-              {ctlLater.map((c) => <ControlRow key={c.id} c={c} back="/" />)}
-              {insDue.map((i) => <InstrumentRow key={i.id} i={i} />)}
-              {anaDue.map((a) => <AnalysisRow key={a.id} a={a} />)}
-            </div>
-          )}
-          {waiting > later && (
-          <ul className="list" style={later > 0 ? { marginTop: 10 } : undefined}>
-            {wait.samples.map((x) => (
-              <li key={`s${x.id}`}>
-                <Link href={`/analyses?prelevement=${x.id}#s-${x.id}`} className="rowlink"><b>{x.target}</b><div className="meta">Résultat d&apos;analyse attendu · envoyé le {fr(x.sent_on)}</div></Link>
-              </li>
-            ))}
-            {wait.instruments.map((x) => (
-              <li key={`i${x.id}`}>
-                <Link href="/mesures" className="rowlink"><b>{x.name}</b><div className="meta">Instrument à régler</div></Link>
-              </li>
-            ))}
-            {wait.upcoming.map((x) => (
-              <li key={`c${x.id}`}>
-                <Link href={`/releves?onglet=${x.kind}`} className="rowlink"><b>{x.label}</b><div className="meta">{KIND[x.kind]} · prévu le {fr(x.next_on)}</div></Link>
-              </li>
-            ))}
-          </ul>
-          )}
-          </>
+          <div className="rl-list">
+            {work.waiting.map((r) => <ResultRow key={`r${r.id}`} r={r} cat />)}
+            {work.todo.map((a) => <AnalysisRow key={`a${a.id}`} a={a} cat />)}
+            {ins.map((i) => <InstrumentRow key={i.id} i={i} cat />)}
+            {cleanLater.map((p) => <CleanRow key={p.id} p={p} back="/" cat />)}
+            {ctlLater.map((c) => <ControlRow key={c.id} c={c} back="/" cat />)}
+            {ctlSoon.map((c) => <ControlRow key={c.id} c={c} back="/" cat />)}
+          </div>
         )}
       </section>
 

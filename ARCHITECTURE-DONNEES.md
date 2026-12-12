@@ -23,7 +23,9 @@ erDiagram
   equipment ||--o| instruments : "thermomètre de"
   cleaning_plan ||--o{ cleanings : "fait"
   instruments ||--o{ instrument_checks : "contrôles"
-  analysis_plan ||--o{ samples : "prélèvements"
+  analysis_plan ||--o{ analysis_points : "prélèvements définis"
+  analysis_plan ||--o{ samples : "séries de prélèvements"
+  samples ||--o{ sample_points : "prélèvements validés"
   samples ||--o{ analyses : "résultats par germe"
   recipes ||--o{ recipe_checks : "points critiques"
   recipes ||--o{ batches : "lots"
@@ -62,6 +64,8 @@ Le **profil** (« Petit atelier fromager en remise directe ») n'est pas stocké
 | `cleaning_plan` | Tâches (`method` = description libre) : `zone`, `frequency` (`jour`/`semaine`/`mois`/`utilisation`/**`fabrication`**), `product` | **`method`**, **`assignee`** |
 | **`instruments`** | Thermomètres, pH-mètre : `kind`, `tolerance`, `frequency`, `equipment_id` (thermomètre d'une enceinte), `status` (`ok`/`a_regler`), **`description`** | nouvelle |
 | **`analysis_plan`** | « Analyse mensuelle » : `label`, `target_kind`, `germs`, `per_month`, `lab`, **`every_months`** (1 = chaque mois, 3 = trimestriel…), **`description`** | nouvelle |
+| **`analysis_points`** | Prélèvements d'une analyse du plan (ex. siphon, plan de travail) : `plan_id`, `label`, `description`, `archived`. Sans prélèvement défini, l'analyse en compte un seul, à son nom | nouvelle |
+| **`sample_points`** | Prélèvement validé dans une série : `sample_id`, `point_id`, `label`, `done` (fait ou non), `comment`, `author`. La série (`samples`) est « prelevement » tant qu'il en reste, puis « attente » (résultat attendu), puis « rendu » (+ `samples.notes`) | nouvelle |
 | **`controls`** | Plans de maintenance, de gestion des nuisibles et autres contrôles : `kind` (`maintenance`/`nuisibles`/`autre`), `label`, `frequency` (`jour`…`an`, `date` = une seule fois), `next_on` (date de passage, avancée à chaque relevé), `notes` (prestataire) | nouvelle |
 | **`setup_steps`** | Démarches avant de vendre (déclarations, cerfa, dossier d'agrément), selon le statut (`demarchesFor`, `lib/onboarding.ts`), cochées dans « Mon plan » : `step_key` (`d_…`), `label`, `hint`, `status` (`todo`/`done`). Les anciennes étapes restent en base, non affichées | nouvelle |
 | **`team_members`** | Prénom + rôle : alimente la liste « Fait par » | nouvelle |

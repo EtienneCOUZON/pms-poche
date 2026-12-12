@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { planToday } from "@/lib/tasks";
+import { analysisWork } from "@/lib/analyses";
 import { controlsToday } from "@/lib/controles";
-import { AddRecord, AnalysisRow, CleanRow, ControlRow, InstrumentRow, TempRow } from "@/components/Releves";
+import { AddRecord, AnalysisRow, CleanRow, ResultRow, ControlRow, InstrumentRow, TempRow } from "@/components/Releves";
 import RelTabs from "@/components/RelTabs";
 import { Back, Flash } from "@/components/ui";
 
@@ -19,8 +20,8 @@ const Empty = ({ t }: { t: string }) => <p className="meta" style={{ margin: 0 }
 export default async function Releves({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string; onglet?: string }> }) {
   const s = await requireUser();
   const m = await searchParams;
-  const [plan, controls] = await Promise.all([planToday(s.uid), controlsToday(s.uid)]);
-  const { equipments: eqs, cleaning, instruments, analyses } = plan;
+  const [plan, controls, work] = await Promise.all([planToday(s.uid), controlsToday(s.uid), analysisWork(s.uid)]);
+  const { equipments: eqs, cleaning, instruments } = plan;
   const of = (k: string) => controls.filter((c) => c.kind === k);
   const b = (k: string) => `/releves?onglet=${k}`;
   const todo = {
@@ -28,7 +29,7 @@ export default async function Releves({ searchParams }: { searchParams: Promise<
     nettoyage: cleaning.filter((p) => p.due && p.frequency !== "fabrication").length,
     maintenance: of("maintenance").filter((c) => c.due).length,
     nuisibles: of("nuisibles").filter((c) => c.due).length,
-    analyses: instruments.filter((i) => i.due).length + analyses.filter((a) => a.left > 0).length,
+    analyses: instruments.filter((i) => i.due).length + work.todo.length,
     autre: of("autre").filter((c) => c.due).length,
   };
 
@@ -97,7 +98,8 @@ export default async function Releves({ searchParams }: { searchParams: Promise<
         <>
           <section className="card">
             <div className="rl-list">
-              {analyses.map((a) => <AnalysisRow key={a.id} a={a} />)}
+              {work.todo.map((a) => <AnalysisRow key={`a${a.id}`} a={a} />)}
+              {work.waiting.map((r) => <ResultRow key={`r${r.id}`} r={r} />)}
               {instruments.map((i) => <InstrumentRow key={i.id} i={i} />)}
               <Link href="/analyses" className="rl none">
                 <span className="dot none" />

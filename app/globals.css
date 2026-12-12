@@ -463,3 +463,33 @@ details.acc[open] > summary + .acc-item { margin-top: 12px; }
 /* Nouveau prélèvement : pas de lot pour une analyse de surface */
 .sampleform:has(#plan_id option[data-surface]:checked) .lotfield { display: none; }
 #prelevement, details[id^="s-"] { scroll-margin-top: 24px; }
+
+/* Plan d'analyses : prélèvements de chaque analyse */
+.an-item { border-top: 1px solid var(--line); padding: 12px 0; }
+.an-item:first-child { border-top: 0; padding-top: 4px; }
+.an-pts { margin: 10px 0 6px; padding: 10px 12px; border-radius: 12px; background: var(--bg, #f4f6f5); }
+.an-h { display: block; font-size: 13px; font-weight: 600; color: var(--mut); margin-bottom: 4px; }
+.an-pt { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0; }
+.an-pt .vx { position: static; width: 28px; height: 28px; }
+.an-pt small { color: var(--mut); }
+.an-add { display: flex; gap: 8px; margin-top: 6px; }
+.an-add input { flex: 1; min-width: 0; margin: 0; }
+.an-add .btn { width: auto; margin: 0; white-space: nowrap; }
+
+/* Catégorie d'un relevé (petit libellé au-dessus du titre) */
+.cat { display: block; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--g); margin: 0 0 1px; }
+h1 + .cat, .cat + h1 { margin-top: 2px; }
+/* Résumé d'une analyse (lecture seule) */
+.sumlist { margin: 0; display: grid; gap: 6px; }
+.sumlist > div { display: flex; gap: 10px; justify-content: space-between; }
+.sumlist dt { color: var(--mut); font-size: 14px; }
+.sumlist dd { margin: 0; text-align: right; font-weight: 600; font-size: 14.5px; }
+/* Prélèvements validés */
+.ptdone { list-style: none; margin: 6px 0 12px; padding: 0; }
+.ptdone li { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.ptdone li:first-child { border-top: 0; }
+.ptdone .mk { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; font-size: 13px; font-weight: 700; background: var(--g-bg, #e6f2ea); color: var(--g); }
+.ptdone li.ko .mk { background: var(--red-bg); color: var(--red); }
+.ptdone small { display: block; color: var(--mut); }
+.ptform b { display: block; }
+.ptform .btn { margin-top: 10px; }

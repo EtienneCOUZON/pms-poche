@@ -310,6 +310,29 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS i_control_records ON control_records(user_id, created_at)`,
   `CREATE INDEX IF NOT EXISTS i_moves ON stock_moves(user_id, batch_id)`,
   `CREATE INDEX IF NOT EXISTS i_samples ON samples(user_id, status)`,
+  // Prélèvements définis dans une analyse du plan (ex. siphon, plan de travail) : à faire un par un à chaque période
+  `CREATE TABLE IF NOT EXISTS analysis_points (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    plan_id INTEGER NOT NULL,
+    label TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    archived INTEGER NOT NULL DEFAULT 0
+  )`,
+  // Prélèvement validé pour une série (samples) : fait ou non, avec un commentaire
+  `CREATE TABLE IF NOT EXISTS sample_points (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    sample_id INTEGER NOT NULL,
+    point_id INTEGER,
+    label TEXT NOT NULL,
+    done INTEGER NOT NULL DEFAULT 1,
+    comment TEXT NOT NULL DEFAULT '',
+    author TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS i_analysis_points ON analysis_points(user_id, plan_id)`,
+  `CREATE INDEX IF NOT EXISTS i_sample_points ON sample_points(sample_id)`,
 ];
 
 /** Colonnes ajoutées après la mise en ligne : ajoutées une fois, l'erreur « colonne déjà présente » est ignorée */
@@ -360,6 +383,8 @@ const MIGRATIONS = [
   `ALTER TABLE equipment ADD COLUMN description TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE instruments ADD COLUMN description TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE analysis_plan ADD COLUMN description TEXT NOT NULL DEFAULT ''`,
+  // Commentaire du résultat d'analyse ; statut « prelevement » = prélèvements en cours (puis « attente », puis « rendu »)
+  `ALTER TABLE samples ADD COLUMN notes TEXT NOT NULL DEFAULT ''`,
 ];
 
 /** Tables rattachées à un compte (colonne user_id) : effacées avec lui quand un administrateur supprime le compte */
@@ -367,7 +392,7 @@ export const USER_TABLES = [
   "suppliers", "clients", "receptions", "recipes", "recipe_checks", "batches", "batch_inputs", "batch_checks", "sales",
   "equipment", "readings", "cleaning_plan", "cleanings", "daily_checks", "nonconformities", "nonconformity_batches",
   "analyses", "password_resets", "team_members", "instruments", "instrument_checks", "analysis_plan", "samples",
-  "stock_moves", "setup_steps", "offline_receipts", "controls", "control_records",
+  "stock_moves", "setup_steps", "offline_receipts", "controls", "control_records", "analysis_points", "sample_points",
 ] as const;
 
 export async function getDb(): Promise<Client> {

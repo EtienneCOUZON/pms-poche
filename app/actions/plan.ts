@@ -10,6 +10,7 @@ import { FILIERES, FREQUENCES, INSTRUMENT_KINDS, MOVE_KINDS, SELLS_TO, TEAM_SIZE
 import { getProfile } from "@/lib/profile";
 import { CONTROL_FREQ, PLAN_KINDS, type PlanKind } from "@/lib/controles";
 import { defaultsFor, suggestFlex, suggestStatut } from "@/lib/onboarding";
+import { isDone, openRun, planInfo, planPoints, runPoints, type Run } from "@/lib/analyses";
 
 // Actions de l'évolution « maquette v2 » : démarrage, plan, instruments, prélèvements, mouvements de stock.
 // Mêmes règles que saisies.ts : date, heure et auteur automatiques, jamais de suppression (annulation avec motif).
@@ -215,13 +216,71 @@ export async function addAnalysisPlan(f: FormData) {
   await run("INSERT INTO analysis_plan (user_id, label, target_kind, germs, per_month, lab, every_months, description) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
     s.uid, label, txt(f, "target_kind") === "surface" ? "surface" : "produit", txt(f, "germs"), n, txt(f, "lab"), every, txt(f, "description"),
   ]);
-  done(ret, `« ${label} » ajoutée au plan d'analyses.`);
+  done(ret, `« ${label} » ajoutée au plan. Ajoutez-lui ses prélèvements.`);
 }
 
 export async function archiveAnalysisPlan(f: FormData) {
   const s = await requireUser();
   await run("UPDATE analysis_plan SET archived = 1 WHERE id = ? AND user_id = ?", [Number(txt(f, "id")), s.uid]);
   done(back(f, "/plan/analyses"), "Ligne retirée du plan d'analyses.");
+}
+
+/* ---------------- Prélèvements d'une analyse du plan ---------------- */
+
+export async function addAnalysisPoint(f: FormData) {
+  const s = await requireUser();
+  const planId = Number(txt(f, "plan_id"));
+  const label = txt(f, "label");
+  const ret = back(f, "/plan/analyses");
+  if (!(await one("SELECT id FROM analysis_plan WHERE id = ? AND user_id = ?", [planId, s.uid]))) go(ret, { erreur: "Analyse introuvable." });
+  if (!label) go(ret, { erreur: "Nommez le prélèvement." });
+  await run("INSERT INTO analysis_points (user_id, plan_id, label, description) VALUES (?, ?, ?, ?)", [s.uid, planId, label, txt(f, "description")]);
+  done(ret, `Prélèvement « ${label} » ajouté.`);
+}
+
+export async function archiveAnalysisPoint(f: FormData) {
+  const s = await requireUser();
+  await run("UPDATE analysis_points SET archived = 1 WHERE id = ? AND user_id = ?", [Number(txt(f, "id")), s.uid]);
+  done(back(f, "/plan/analyses"), "Prélèvement retiré.");
+}
+
+/** Valide un prélèvement (fait ou non) ; le dernier fait passer l'analyse en « résultat attendu » */
+export async function validateSamplePoint(f: FormData) {
+  const s = await requireUser();
+  const planId = Number(txt(f, "plan_id"));
+  const page = `/analyses/prelevements/${planId}`;
+  const plan = await planInfo(s.uid, planId);
+  if (!plan) go("/", { erreur: "Analyse introuvable." });
+  const p = plan!;
+  const points = await planPoints(s.uid, p);
+  const pointId = Number(txt(f, "point_id")) || null;
+  const point = points.find((x) => x.id === pointId);
+  if (!point) go(page, { erreur: "Prélèvement introuvable." });
+  const fait = txt(f, "fait") !== "non";
+  const comment = txt(f, "comment");
+  if (!fait && !comment) go(page, { erreur: `${point!.label} : indiquez pourquoi il n'a pas été fait.` });
+
+  let runIt = await openRun(s.uid, planId);
+  if (!runIt) {
+    const r = await run(
+      "INSERT INTO samples (user_id, plan_id, target, germs, lab, sent_on, status, author, created_at) VALUES (?, ?, ?, ?, ?, ?, 'prelevement', ?, ?)",
+      [s.uid, planId, p.label, p.germs, p.lab, today(), txt(f, "author"), nowStamp()],
+    );
+    runIt = await one<Run>("SELECT id, plan_id, target, germs, lab, sent_on, status, notes FROM samples WHERE id = ?", [Number(r.lastInsertRowid)]);
+  }
+  const rid = runIt!.id;
+  const already = await runPoints(s.uid, rid);
+  if (!isDone(point!, already)) {
+    await run("INSERT INTO sample_points (user_id, sample_id, point_id, label, done, comment, author, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
+      s.uid, rid, pointId, point!.label, fait ? 1 : 0, comment, txt(f, "author"), nowStamp(),
+    ]);
+  }
+  const doneNow = await runPoints(s.uid, rid);
+  if (points.every((x) => isDone(x, doneNow))) {
+    await run("UPDATE samples SET status = 'attente', sent_on = ? WHERE id = ? AND user_id = ?", [today(), rid, s.uid]);
+    done("/", `« ${p.label} » : tous les prélèvements sont validés. Résultat de l'analyse attendu.`);
+  }
+  done(page, `Prélèvement « ${point!.label} » validé.`);
 }
 
 /** Étape 1 : le prélèvement (envoyé au laboratoire) */
@@ -254,10 +313,11 @@ export async function addSampleResult(f: FormData) {
     "SELECT id, target, batch_id, lab, sent_on, status FROM samples WHERE id = ? AND user_id = ? AND cancelled_at IS NULL",
     [Number(txt(f, "sample_id")), s.uid],
   );
-  if (!sample) go("/analyses", { erreur: "Choisissez le prélèvement." });
+  const ret = back(f, "/analyses");
+  if (!sample) go(ret, { erreur: "Choisissez le prélèvement." });
   const sm = sample!;
   const germs = f.getAll("germ").map(String).filter(Boolean);
-  if (germs.length === 0) go("/analyses", { erreur: "Indiquez au moins un germe analysé." });
+  if (germs.length === 0) go(ret, { erreur: "Indiquez au moins un germe analysé." });
   const batch = sm.batch_id ? await one<{ code: string }>("SELECT code FROM batches WHERE id = ? AND user_id = ?", [sm.batch_id, s.uid]) : null;
   const author = txt(f, "author");
   const bad: string[] = [];
@@ -271,7 +331,7 @@ export async function addSampleResult(f: FormData) {
       [s.uid, lab, sm.sent_on, sm.target, batch?.code ?? "", germs[k], conform ? "Conforme" : "Non conforme", conform ? 1 : 0, txt(f, "report_ref"), author, nowStamp(), sm.id],
     );
   }
-  await run("UPDATE samples SET status = 'rendu' WHERE id = ? AND user_id = ?", [sm.id, s.uid]);
+  await run("UPDATE samples SET status = 'rendu', notes = ? WHERE id = ? AND user_id = ?", [txt(f, "notes"), sm.id, s.uid]);
   if (bad.length) {
     await openNC({
       uid: s.uid,
@@ -283,7 +343,7 @@ export async function addSampleResult(f: FormData) {
       level: 2,
     });
   }
-  done("/analyses", bad.length ? "Résultat enregistré : non conforme, une non-conformité a été ouverte." : "Résultat enregistré : conforme.");
+  done(back(f, "/analyses"), bad.length ? "Résultat enregistré : non conforme, une non-conformité a été ouverte." : "Analyse validée : conforme.");
 }
 
 /* ---------------- Mouvements de stock d'un lot ---------------- */

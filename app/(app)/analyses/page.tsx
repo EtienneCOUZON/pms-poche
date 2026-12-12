@@ -36,7 +36,7 @@ export default async function Analyses({ searchParams }: { searchParams: Promise
       {due.some((d) => d.left > 0) && (
         <section className="card warn">
           <b>À prélever ce mois</b>
-          {due.filter((d) => d.left > 0).map((d) => <div key={d.id}><Link href={`/analyses?plan=${d.id}#prelevement`}>{d.label}</Link> : {d.left} prélèvement{d.left > 1 ? "s" : ""}</div>)}
+          {due.filter((d) => d.left > 0).map((d) => <div key={d.id}><Link href={`/analyses/prelevements/${d.id}`}>{d.label}</Link> : {d.left} prélèvement{d.left > 1 ? "s" : ""}</div>)}
         </section>
       )}
 
