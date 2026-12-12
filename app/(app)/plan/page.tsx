@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { all, one } from "@/lib/db";
+import { all, one, run } from "@/lib/db";
+import { demarchesFor } from "@/lib/onboarding";
 import { FILIERES, STATUTS } from "@/lib/ref";
 import { Flash, type Msg } from "@/components/ui";
 import { toggleStep } from "@/app/actions/plan";
@@ -51,10 +52,17 @@ export default async function Plan({ searchParams }: { searchParams: Msg }) {
     count("SELECT COUNT(*) AS n FROM instruments WHERE user_id = ? AND archived = 0", s.uid),
     count("SELECT COUNT(*) AS n FROM recipes WHERE user_id = ? AND archived = 0", s.uid),
   ]);
-  const steps = await all<{ id: number; label: string; hint: string; status: string }>(
-    "SELECT id, label, hint, status FROM setup_steps WHERE user_id = ? AND status != 'done' ORDER BY id",
-    [s.uid],
+  // Démarches avant de vendre : selon le statut actuel (créées au premier affichage, cochées ensuite)
+  const dem = demarchesFor(u.statut);
+  for (const d of dem) {
+    await run("INSERT OR IGNORE INTO setup_steps (user_id, step_key, label, hint) VALUES (?, ?, ?, ?)", [s.uid, d.key, d.label, d.hint ?? ""]);
+  }
+  const rows = await all<{ id: number; step_key: string; status: string }>(
+    `SELECT id, step_key, status FROM setup_steps WHERE user_id = ? AND step_key IN (${dem.map(() => "?").join(",")})`,
+    [s.uid, ...dem.map((d) => d.key)],
   );
+  const demarches = dem.map((d) => ({ ...d, row: rows.find((r) => r.step_key === d.key)! })).filter((d) => d.row);
+  const left = demarches.filter((d) => d.row.status !== "done").length;
   const filieres = u.filieres.split(",").filter((k) => k in FILIERES).map((k) => FILIERES[k]).join(", ");
 
   const Suivi = ({ href, t, n }: { href: string; t: string; n: number }) => (
@@ -71,6 +79,29 @@ export default async function Plan({ searchParams }: { searchParams: Msg }) {
       </section>
       <Flash {...m} />
 
+      <section className={left ? "card warn-soft" : "card"}>
+        <div className="cardhead">
+          <h2>Avant de vendre</h2>
+          <span className={left ? "pill todo" : "pill"}>{left ? `${left} à faire` : "Tout est fait"}</span>
+        </div>
+        <ul className="checks">
+          {demarches.map((d) => (
+            <li key={d.key}>
+              <form action={toggleStep}>
+                <input type="hidden" name="id" value={d.row.id} />
+                <input type="hidden" name="back" value="/plan" />
+                <button type="submit" className={d.row.status === "done" ? "chk on" : "chk"} aria-pressed={d.row.status === "done"}>
+                  <span className="box" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M5 12.5 10 17l9-10" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  </span>
+                  <span className="tx"><b>{d.label}</b>{d.hint && <small>{d.hint}</small>}</span>
+                </button>
+              </form>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <section className="card">
         <div className="cardhead">
           <h2>Mon atelier</h2>
@@ -80,24 +111,6 @@ export default async function Plan({ searchParams }: { searchParams: Msg }) {
         {(u.description || filieres) && <p className="meta" style={{ margin: "2px 0 0" }}>{u.description || filieres}</p>}
         <p style={{ margin: "10px 0 0" }}><span className="pill">{STATUTS[u.statut]?.split(" (")[0] ?? "Statut à compléter"}</span></p>
       </section>
-
-      {steps.length > 0 && (
-        <details className="card acc">
-          <summary>Mise en place : {steps.length} étape{steps.length > 1 ? "s" : ""} à faire</summary>
-          <ul className="list" style={{ marginTop: 10 }}>
-            {steps.map((x) => (
-              <li key={x.id}>
-                <span><b>{x.label}</b>{x.hint && <div className="meta">{x.hint}</div>}</span>
-                <form action={toggleStep}>
-                  <input type="hidden" name="id" value={x.id} />
-                  <input type="hidden" name="back" value="/plan" />
-                  <button className="linkbtn" type="submit">Fait</button>
-                </form>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
 
       <section className="card">
         <h2>Plan de suivi</h2>

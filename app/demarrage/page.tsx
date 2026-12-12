@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { all } from "@/lib/db";
 import { FILIERES, FREQUENCES, INSTRUMENT_KINDS, SELLS_TO, TEAM_SIZES } from "@/lib/ref";
 import { getProfile, profileTitle, statutNote } from "@/lib/profile";
-import { EVERY_LABEL, FLEX_SEUILS, STATUT_CARD, defaultsFor, isVegetalOnly, stepsFor } from "@/lib/onboarding";
-import { finishOnboarding, saveActivite, saveEtapes, saveFilieres } from "@/app/actions/plan";
+import { EVERY_LABEL, FLEX_SEUILS, STATUT_CARD, defaultsFor, isVegetalOnly } from "@/lib/onboarding";
+import { finishOnboarding, saveActivite, saveFilieres } from "@/app/actions/plan";
 import { Flash, type Msg } from "@/components/ui";
 import DynList from "@/components/DynList";
 
@@ -209,15 +208,12 @@ export default async function Demarrage({ searchParams }: { searchParams: Promis
   /* ---------- 3. Les étapes recommandées pour votre PMS ---------- */
   if (step === 3) {
     const card = STATUT_CARD[p.statut] ?? STATUT_CARD.remise_directe;
-    const steps = stepsFor(p.statut, p.flex);
-    const saved = await all<{ step_key: string; status: string }>("SELECT step_key, status FROM setup_steps WHERE user_id = ?", [s.uid]);
-    const state = new Map(saved.map((r) => [r.step_key, r.status]));
     const title = profileTitle({ filieres: p.filieres, statut: p.statut, teamSize: p.teamSize });
     return (
       <main className="auth">
         <Head n={3} />
         <Link href={`/demarrage?etape=2&refaire=1`} className="back-link">← Retour</Link>
-        <h1>Les étapes pour votre PMS</h1>
+        <h1>Votre statut</h1>
         <section className="panel">
           <span className="pill">{card.tech} · {p.flex ? "PMS allégé" : "PMS complet"}</span>
           <h2 style={{ color: "#fff", margin: 0 }}>{title}</h2>
@@ -225,21 +221,7 @@ export default async function Demarrage({ searchParams }: { searchParams: Promis
         </section>
         <p className="meta" style={{ margin: "0 0 12px" }}>{statutNote(p.statut)}</p>
         <Flash ok={sp.ok} erreur={sp.erreur} />
-        <form action={saveEtapes}>
-          <h2>À réaliser</h2>
-          <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>
-            Nous avons coché les étapes recommandées pour votre statut. Décochez celles que vous avez déjà faites : vous les retrouverez dans « Mon plan ».
-          </p>
-          {steps.map((st) => (
-            <div key={st.key} className="choice">
-              <label>
-                <input type="checkbox" name="steps" value={st.key} defaultChecked={state.get(st.key) !== "done"} />
-                <span>{st.label}{st.hint && <small>{st.hint}</small>}</span>
-              </label>
-            </div>
-          ))}
-          <button className="btn" type="submit">Suivant</button>
-        </form>
+        <Link href={`/demarrage?etape=4${re}`} className="btn">Suivant</Link>
       </main>
     );
   }
@@ -255,7 +237,6 @@ export default async function Demarrage({ searchParams }: { searchParams: Promis
       <Flash ok={sp.ok} erreur={sp.erreur} />
       <form action={finishOnboarding}>
         <h2>Températures à relever</h2>
-        <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>Chaque enceinte reçoit aussi un thermomètre à contrôler chaque mois.</p>
         <DynList
           add="Ajouter une enceinte"
           items={d.equipment.map((e) => <EqRow key={e.name} name={e.name} min={e.min} max={e.max} desc={e.hint} />)}
@@ -263,7 +244,6 @@ export default async function Demarrage({ searchParams }: { searchParams: Promis
         />
 
         <h2 style={{ marginTop: 18 }}>Plan de nettoyage</h2>
-        <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>Quoi, et à quelle fréquence.</p>
         <DynList
           add="Ajouter un nettoyage"
           items={d.cleaning.map((c) => <ClRow key={c.zone} zone={c.zone} freq={c.freq} desc={[c.product, c.method].filter(Boolean).join(" · ")} />)}
@@ -278,7 +258,6 @@ export default async function Demarrage({ searchParams }: { searchParams: Promis
         />
 
         <h2 style={{ marginTop: 18 }}>Plan d&apos;analyses</h2>
-        <p className="hint" style={{ marginTop: -6, marginBottom: 10 }}>Fréquences courantes pour un petit atelier : à adapter avec votre laboratoire. Après un mauvais résultat, on renforce.</p>
         <DynList
           add="Ajouter une analyse"
           items={d.analysis.map((a) => <AnRow key={a.label} label={a.label} kind={a.kind} germs={a.germs} every={a.every} desc={[a.germs, a.hint].filter(Boolean).join(" · ")} />)}

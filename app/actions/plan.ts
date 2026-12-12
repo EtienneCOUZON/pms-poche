@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { all, one, run } from "@/lib/db";
+import { one, run } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { nowStamp, today } from "@/lib/dates";
 import { back, go, isoDate, numOrNull, txt } from "@/lib/form";
@@ -9,7 +9,7 @@ import { openNC } from "@/lib/nc";
 import { FILIERES, FREQUENCES, INSTRUMENT_KINDS, MOVE_KINDS, SELLS_TO, TEAM_SIZES } from "@/lib/ref";
 import { getProfile } from "@/lib/profile";
 import { CONTROL_FREQ, PLAN_KINDS, type PlanKind } from "@/lib/controles";
-import { defaultsFor, stepsFor, suggestFlex, suggestStatut } from "@/lib/onboarding";
+import { defaultsFor, suggestFlex, suggestStatut } from "@/lib/onboarding";
 
 // Actions de l'évolution « maquette v2 » : démarrage, plan, instruments, prélèvements, mouvements de stock.
 // Mêmes règles que saisies.ts : date, heure et auteur automatiques, jamais de suppression (annulation avec motif).
@@ -45,20 +45,6 @@ export async function saveActivite(f: FormData) {
 }
 
 /** Étape 3 : les étapes recommandées. Cochée = à faire ; décochée = déjà faite ou inutile pour vous. */
-export async function saveEtapes(f: FormData) {
-  const s = await requireUser();
-  const p = await getProfile(s.uid);
-  const wanted = new Set(f.getAll("steps").map(String));
-  for (const st of stepsFor(p.statut, p.flex)) {
-    await run(
-      `INSERT INTO setup_steps (user_id, step_key, label, hint, status, done_at) VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT (user_id, step_key) DO UPDATE SET label = excluded.label, hint = excluded.hint, status = excluded.status, done_at = excluded.done_at`,
-      [s.uid, st.key, st.label, st.hint ?? "", wanted.has(st.key) ? "todo" : "done", wanted.has(st.key) ? null : nowStamp()],
-    );
-  }
-  go("/demarrage?etape=4");
-}
-
 /** Coche ou décoche une étape de mise en place depuis « Mon plan » */
 export async function toggleStep(f: FormData) {
   const s = await requireUser();
@@ -67,7 +53,7 @@ export async function toggleStep(f: FormData) {
   if (!row) go("/plan");
   const next = row?.status === "done" ? "todo" : "done";
   await run("UPDATE setup_steps SET status = ?, done_at = ? WHERE id = ? AND user_id = ?", [next, next === "done" ? nowStamp() : null, id, s.uid]);
-  done(back(f, "/plan"), next === "done" ? "Étape faite." : "Étape remise à faire.");
+  done(back(f, "/plan"), next === "done" ? "Démarche cochée." : "Démarche remise à faire.");
 }
 
 /** Étape 4 : crée le plan à partir des valeurs validées (repères du secteur, modifiés ou non), sans doublon avec l'existant */
@@ -108,14 +94,6 @@ export async function finishOnboarding(f: FormData) {
     const freq = (clFreq[i] ?? "") in FREQUENCES ? clFreq[i] : "semaine";
     if (!(await one("SELECT id FROM cleaning_plan WHERE user_id = ? AND zone = ? AND archived = 0", [uid, zone]))) {
       await run("INSERT INTO cleaning_plan (user_id, zone, frequency, product, method) VALUES (?, ?, ?, ?, ?)", [uid, zone, freq, "", clDesc[i] ?? ""]);
-    }
-  }
-  // Un thermomètre par enceinte froide, à comparer chaque mois à une sonde de référence
-  const eqs = await all<{ id: number; name: string }>("SELECT id, name FROM equipment WHERE user_id = ? AND archived = 0", [uid]);
-  for (const e of eqs) {
-    const name = `Thermomètre ${e.name.charAt(0).toLowerCase()}${e.name.slice(1)}`;
-    if (!(await one("SELECT id FROM instruments WHERE user_id = ? AND equipment_id = ?", [uid, e.id]))) {
-      await run("INSERT INTO instruments (user_id, name, kind, tolerance, frequency, equipment_id) VALUES (?, ?, 'thermometre', 1, 'mois', ?)", [uid, name, e.id]);
     }
   }
   const inKind = col("in_kind"), inFreq = col("in_freq"), inTol = col("in_tol"), inDesc = col("in_desc");

@@ -446,3 +446,16 @@ details.acc[open] > summary + .acc-item { margin-top: 12px; }
 .vadd { width: 100%; margin: 0 0 6px; padding: 12px; border: 1.5px dashed var(--g); border-radius: 16px; background: transparent; color: var(--g); font: inherit; font-weight: 700; cursor: pointer; }
 .vadd:hover { background: var(--g-soft); }
 .vrow .vdesc { margin-top: 8px; font-size: 14.5px; }
+
+/* ---- Mon plan : démarches avant de vendre, à cocher ---- */
+.card.warn-soft { border-color: #ecd9a6; }
+.checks { list-style: none; margin: 10px 0 0; padding: 0; }
+.checks li + li { border-top: 1px solid var(--line); }
+.chk { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px 0; border: 0; background: none; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.chk .box { width: 24px; height: 24px; flex-shrink: 0; border: 2px solid #c9d0cc; border-radius: 7px; display: grid; place-items: center; color: transparent; background: #fff; margin-top: 1px; }
+.chk .box svg { width: 16px; height: 16px; }
+.chk.on .box { background: var(--g); border-color: var(--g); color: #fff; }
+.chk .tx { display: flex; flex-direction: column; }
+.chk .tx b { font-weight: 600; }
+.chk .tx small { color: var(--mut); font-size: 13.5px; }
+.chk.on .tx b { color: var(--mut); text-decoration: line-through; }

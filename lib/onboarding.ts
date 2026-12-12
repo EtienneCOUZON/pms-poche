@@ -57,55 +57,21 @@ export const suggestFlex = (teamSize: string) => teamSize !== "grande";
 
 export type Step = { key: string; label: string; hint?: string };
 
-/** Étapes recommandées pour mettre en place le PMS, selon le statut et la flexibilité */
-export function stepsFor(statut: string, flex: boolean): Step[] {
+/** Démarches administratives à faire avant de vendre (déclarations, dossiers, cerfa), selon le statut sanitaire */
+export function demarchesFor(statut: string): Step[] {
+  const declarer: Step = { key: "d_13984", label: "Déclarer l'atelier : cerfa 13984", hint: "À la DD(ETS)PP, avant de démarrer" };
   const base: Record<string, Step[]> = {
-    vegetal: [
-      { key: "declarer", label: "Déclarer l'activité à la DD(ETS)PP" },
-      { key: "locaux", label: "Aménager les locaux", hint: "Marche en avant, eau potable, lave-mains" },
-      { key: "fiches", label: "Écrire les fiches produits et les diagrammes de fabrication" },
-      { key: "valider", label: "Valider chaque fabrication", hint: "Barème de stérilisation, sucre, acidité, date de durabilité" },
-      { key: "etiquettes", label: "Définir le lot et créer les étiquettes" },
-      { key: "registres", label: "Tenir le cahier de fabrication et le registre des écarts" },
-    ],
-    remise_directe: [
-      { key: "declarer", label: "Déclarer l'atelier avec le cerfa 13984", hint: "Et demander l'autorisation pour le lait cru vendu en l'état" },
-      { key: "locaux", label: "Aménager les locaux", hint: "Marche en avant, sas, lave-mains, froid" },
-      { key: "guide", label: "Personnaliser le guide de bonnes pratiques de votre filière" },
-      { key: "analyses", label: "Écrire le plan d'analyses et faire les premières analyses" },
-      { key: "dlc", label: "Justifier les DLC et créer les étiquettes" },
-      { key: "formation", label: "Former le responsable du PMS" },
-      { key: "registres", label: "Tenir les registres au quotidien" },
-    ],
-    derogation: [
-      { key: "limites", label: "Vérifier les limites", hint: "Clients à moins de 80 km, plafonds par semaine, produits autorisés" },
-      { key: "declarer", label: "Déclarer la dérogation avec le cerfa 13982", hint: "Avant les premières livraisons" },
-      { key: "pms", label: "Mettre en place tout le PMS de la remise directe" },
-      { key: "tracabilite", label: "Organiser la traçabilité vers les clients professionnels" },
-      { key: "volumes", label: "Suivre les volumes livrés chaque semaine" },
-      { key: "changement", label: "Refaire une déclaration en cas de changement important" },
-    ],
+    vegetal: [{ key: "d_vegetal", label: "Déclarer l'activité à la DD(ETS)PP", hint: "Avant de démarrer" }],
+    remise_directe: [declarer],
+    derogation: [declarer, { key: "d_13982", label: "Demander la dérogation à l'agrément : cerfa 13982", hint: "Avant les premières livraisons aux professionnels" }],
     agree: [
-      { key: "locaux", label: "Concevoir les locaux et les circuits", hint: "Plan de masse, plan des locaux" },
-      { key: "dossier", label: "Constituer le dossier d'agrément", hint: "Entreprise, activité, PMS complet" },
-      { key: "deposer", label: "Déposer le dossier à la DD(ETS)PP", hint: "Examen sous 2 mois" },
-      { key: "visite1", label: "Première visite, puis agrément conditionnel de 3 mois" },
-      { key: "enregistrer", label: "Faire fonctionner l'atelier et tenir tous les enregistrements" },
-      { key: "visite2", label: "Deuxième visite en fonctionnement, puis agrément définitif" },
-      { key: "ovale", label: "Apposer la marque d'identification ovale et tenir le PMS à jour" },
+      { key: "d_agr_dossier", label: "Constituer le dossier d'agrément", hint: "Plans des locaux, PMS complet" },
+      { key: "d_agr_depot", label: "Déposer la demande d'agrément : cerfa 13983", hint: "À la DD(ETS)PP" },
+      { key: "d_agr_cond", label: "Obtenir l'agrément conditionnel", hint: "Après la première visite" },
+      { key: "d_agr_def", label: "Obtenir l'agrément définitif", hint: "Après la deuxième visite, dans les 3 mois" },
     ],
   };
-  const steps = [...(base[statut] ?? base.remise_directe)];
-  // Le PMS allégé s'appuie sur le guide de la filière ; le PMS complet s'écrit en entier
-  if (flex) {
-    steps.splice(Math.min(2, steps.length), 0, { key: "flex", label: "Vous appuyer sur le guide de bonnes pratiques de votre filière", hint: "PMS allégé : il peut tenir lieu d'analyse des dangers" });
-  } else {
-    steps.splice(Math.min(2, steps.length), 0,
-      { key: "haccp", label: "Rédiger l'analyse des dangers et le plan HACCP", hint: "PMS complet : étude écrite, étape par étape" },
-      { key: "maintenance", label: "Écrire le plan de maintenance et la lutte contre les nuisibles" },
-    );
-  }
-  return steps;
+  return base[statut] ?? base.remise_directe;
 }
 
 /* ---------------- Valeurs de départ (repères du secteur) ---------------- */

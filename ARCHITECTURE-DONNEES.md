@@ -63,7 +63,7 @@ Le **profil** (« Petit atelier fromager en remise directe ») n'est pas stocké
 | **`instruments`** | Thermomètres, pH-mètre : `kind`, `tolerance`, `frequency`, `equipment_id` (thermomètre d'une enceinte), `status` (`ok`/`a_regler`), **`description`** | nouvelle |
 | **`analysis_plan`** | « Analyse mensuelle » : `label`, `target_kind`, `germs`, `per_month`, `lab`, **`every_months`** (1 = chaque mois, 3 = trimestriel…), **`description`** | nouvelle |
 | **`controls`** | Plans de maintenance, de gestion des nuisibles et autres contrôles : `kind` (`maintenance`/`nuisibles`/`autre`), `label`, `frequency` (`jour`…`an`, `date` = une seule fois), `next_on` (date de passage, avancée à chaque relevé), `notes` (prestataire) | nouvelle |
-| **`setup_steps`** | Étapes de mise en place du PMS proposées au démarrage : `step_key`, `label`, `hint`, `status` (`todo`/`done`) | nouvelle |
+| **`setup_steps`** | Démarches avant de vendre (déclarations, cerfa, dossier d'agrément), selon le statut (`demarchesFor`, `lib/onboarding.ts`), cochées dans « Mon plan » : `step_key` (`d_…`), `label`, `hint`, `status` (`todo`/`done`). Les anciennes étapes restent en base, non affichées | nouvelle |
 | **`team_members`** | Prénom + rôle : alimente la liste « Fait par » | nouvelle |
 | `recipes` | Fiche produit : ingrédients, 14 allergènes (`allergens`), DLC/DDM, poids, `raw_milk` | · |
 | `recipe_checks` | Points critiques d'un produit (mini, maxi, unité) | · |
