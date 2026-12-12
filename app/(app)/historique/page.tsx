@@ -3,7 +3,6 @@ import { requireUser } from "@/lib/auth";
 import { addDays, fr, today } from "@/lib/dates";
 import { registre, TYPES, type TypeKey } from "@/lib/registre";
 import { Back } from "@/components/ui";
-import PrintButton from "@/components/PrintButton";
 
 const iso = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
 
@@ -110,7 +109,10 @@ export default async function Registre({ searchParams }: { searchParams: Promise
 
       <p className="hint no-print">Touchez une ligne pour voir le détail, ou annuler une saisie faite par erreur (elle reste visible, barrée).</p>
       <div className="no-print" style={{ marginTop: 6 }}>
-        <PrintButton label="Imprimer" />
+        <a href={`/api/registre?du=${from}&au=${to}${type ? `&type=${type}` : ""}`} className="btn" download>
+          Télécharger le registre
+        </a>
+        <p className="hint" style={{ textAlign: "center" }}>Fichier tableur (CSV), s&apos;ouvre avec Excel ou Numbers.</p>
       </div>
     </>
   );
