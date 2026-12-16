@@ -532,3 +532,18 @@ form:has(#a-kind option[value="surface"]:checked) .recfield { display: none; }
 .signbtn { flex: 0 0 auto; width: 44px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 20px; line-height: 1; color: var(--ink); cursor: pointer; }
 .signbtn:active { background: #f0f0f0; }
 .vrow label > .signed { margin-top: 4px; }
+
+/* Import de relevés précédents : correspondance colonnes → champs, aperçu */
+.impmap { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.impcol { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.impcol:first-child { border-top: 0; }
+.impcol b { display: block; overflow-wrap: anywhere; font-size: 14.5px; }
+.impcol .meta { overflow-wrap: anywhere; }
+.impcol select { font-size: 14.5px; padding: 9px 10px; }
+.impcol select.on { border-color: var(--g); background: var(--g-soft); }
+.impcol select.off { border-color: var(--red); }
+.impprev { margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 14px; }
+.impprev dt { font-weight: 700; margin-bottom: 4px; }
+.impprev dd { margin: 2px 0; overflow-wrap: anywhere; }
+.impprev dd span { color: var(--mut); }
+.btn:disabled { opacity: .55; cursor: default; }

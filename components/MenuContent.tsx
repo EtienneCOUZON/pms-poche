@@ -55,6 +55,7 @@ export default function MenuContent() {
           </div>
         </section>
       ))}
+      <Link href="/importer" className="btn ghost" style={{ marginTop: 8 }}>Importer des relevés précédents</Link>
       <form action={logout} data-logout="1">
         <button className="btn ghost" type="submit" style={{ marginTop: 8 }}>Se déconnecter</button>
       </form>
