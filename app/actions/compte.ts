@@ -3,6 +3,7 @@
 import bcrypt from "bcryptjs";
 import { createHash, randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
+import { addToBrevo } from "@/lib/brevo";
 import { revalidatePath } from "next/cache";
 import { one, run } from "@/lib/db";
 import { createSession, destroySession, requireUser } from "@/lib/auth";
@@ -54,8 +55,9 @@ export async function register(f: FormData) {
   const site = await origin();
   const total = await one<{ n: number }>("SELECT COUNT(*) AS n FROM users");
   const notifyTo = process.env.NOTIFY_EMAIL || process.env.SMTP_USER || "contact@ecla-etudes.com";
-  // Les deux e-mails partent en même temps : bienvenue à l'éleveur, alerte à ECLA Études
+  // Les deux e-mails partent en même temps que l'ajout à la liste Brevo « user_PMS_app »
   await Promise.all([
+  addToBrevo({ email, farm, phone, date: now }),
   sendMail(
     notifyTo,
     `Nouvelle inscription Mon PMS : ${farm}`,
