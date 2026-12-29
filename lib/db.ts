@@ -413,6 +413,8 @@ const MIGRATIONS = [
   `ALTER TABLE batch_checks ADD COLUMN action TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE batch_checks ADD COLUMN author TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE batch_checks ADD COLUMN created_at TEXT NOT NULL DEFAULT ''`,
+  // Points critiques corrigés après coup : chaque correction garde l'ancienne valeur, l'auteur, la date et le motif
+  `ALTER TABLE batch_checks ADD COLUMN corrections TEXT NOT NULL DEFAULT ''`,
   // Analyses : rattachées à une recette (analyse produit, vérification de la DLC) ; lot prélevé pour chaque prélèvement
   `ALTER TABLE analysis_plan ADD COLUMN recipe_id INTEGER`,
   `ALTER TABLE sample_points ADD COLUMN batch_id INTEGER`,

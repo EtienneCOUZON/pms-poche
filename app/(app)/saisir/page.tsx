@@ -3,7 +3,7 @@ import Link from "next/link";
 const TILES = [
   { href: "/entree", n: "Arrivée", t: "Entrée", d: "Lait, ingrédients, emballages" },
   { href: "/fabrication", n: "Production", t: "Fabrication", d: "Crée le lot et la DLC" },
-  { href: "/sortie", n: "Départ", t: "Sortie", d: "Vente pro, boutique, perte, don" },
+  { href: "/sortie", n: "Départ", t: "Sortie", d: "Marché, vente pro, perte, don" },
   { href: "/releves?onglet=temp", n: "Chaque jour", t: "Température", d: "Chambres froides, caves" },
   { href: "/releves?onglet=nettoyage", n: "Chaque jour", t: "Nettoyage", d: "Plan de nettoyage" },
   { href: "/analyses", n: "Laboratoire", t: "Analyse", d: "Prélèvement, résultat" },

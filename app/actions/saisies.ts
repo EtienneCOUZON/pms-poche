@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { all, one, run, CANCELLABLE, type Cancellable } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { addDays, compact, nowStamp, num, today } from "@/lib/dates";
+import { addDays, compact, fr, nowStamp, num, today } from "@/lib/dates";
 import { back, go, isoDate, numOrNull, txt } from "@/lib/form";
 import { openNC } from "@/lib/nc";
 import { ALLERGENS, CANCEL_REASONS, DECISIONS, FATES, FREQUENCES, NC_CATEGORIES } from "@/lib/ref";
@@ -246,7 +246,7 @@ export async function createBatch(f: FormData) {
     "SELECT id, name, unit, min_val, max_val FROM recipe_checks WHERE recipe_id = ? AND user_id = ? ORDER BY id",
     [recipe.id, s.uid],
   );
-  // Points critiques : ceux déjà mesurés sont enregistrés tout de suite, les autres le seront depuis la fiche produit
+  // Points critiques : ceux déjà mesurés sont enregistrés tout de suite, les autres le seront depuis la page du lot
   const values = checks.filter((c) => txt(f, `check_${c.id}`) !== "").map((c) => {
     const v = numOrNull(f, `check_${c.id}`);
     const conform = v !== null && (c.min_val === null || v >= Number(c.min_val)) && (c.max_val === null || v <= Number(c.max_val));
@@ -309,7 +309,7 @@ export async function createBatch(f: FormData) {
   const left = checks.length - values.length;
   done(
     `/lots/${batchId}`,
-    `Lot ${code} créé.${bad.length ? " Une non-conformité a été ouverte." : ""}${left ? ` ${left} point${left > 1 ? "s" : ""} critique${left > 1 ? "s" : ""} à enregistrer depuis la fiche produit.` : ""}`,
+    `Lot ${code} créé.${bad.length ? " Une non-conformité a été ouverte." : ""}${left === 1 ? " 1 point critique à saisir ci-dessous quand il sera mesuré." : left > 1 ? ` ${left} points critiques à saisir ci-dessous quand ils seront mesurés.` : ""}`,
   );
 }
 
@@ -359,6 +359,54 @@ export async function recordCriticalPoint(f: FormData) {
     });
   }
   done(ret, `${point.name} enregistré pour le lot ${lot.code}${conform ? " : conforme." : ". Une non-conformité a été ouverte."}`);
+}
+
+/**
+ * Corrige une valeur de point critique déjà enregistrée (erreur de saisie, mesure refaite).
+ * L'ancienne valeur, son auteur, la date et le motif restent visibles sur le lot pour le contrôle.
+ */
+export async function correctCriticalPoint(f: FormData) {
+  const s = await requireUser();
+  const ret = back(f, "/lots");
+  const c = await one<{ id: number; batch_id: number; name: string; unit: string; min_val: number | null; max_val: number | null; value: number; author: string; created_at: string; corrections: string; code: string; recipe: string }>(
+    `SELECT bc.id, bc.batch_id, bc.name, bc.unit, bc.min_val, bc.max_val, bc.value, bc.author, bc.created_at, bc.corrections, b.code, r.name AS recipe
+     FROM batch_checks bc JOIN batches b ON b.id = bc.batch_id JOIN recipes r ON r.id = b.recipe_id
+     WHERE bc.id = ? AND bc.user_id = ? AND b.cancelled_at IS NULL`,
+    [Number(txt(f, "id")), s.uid],
+  );
+  if (!c) go(ret, { erreur: "Point critique introuvable." });
+  const point = c!;
+  const v = numOrNull(f, "value");
+  if (v === null) go(ret, { erreur: `« ${point.name} » : saisissez la nouvelle valeur.` });
+  const value = v!;
+  if (value === Number(point.value)) go(ret, { erreur: `« ${point.name} » : la valeur n'a pas changé.` });
+  const reason = txt(f, "reason");
+  if (!reason) go(ret, { erreur: `« ${point.name} » : indiquez pourquoi vous corrigez la valeur.` });
+  const conform = (point.min_val === null || value >= Number(point.min_val)) && (point.max_val === null || value <= Number(point.max_val));
+  const action = txt(f, "action");
+  if (!conform && !action) {
+    go(ret, { erreur: `${point.name} : ${num(value)} ${point.unit} hors limites. Décrivez l'action corrective et le devenir du lot.` });
+  }
+  const author = txt(f, "author");
+  const now = nowStamp();
+  const line = `${num(Number(point.value))} ${point.unit}`.trim() + ` (saisi le ${fr(point.created_at)}${point.author ? ` par ${point.author}` : ""}), corrigé le ${fr(now)}${author ? ` par ${author}` : ""} : ${reason}`;
+  await run(
+    "UPDATE batch_checks SET value = ?, conform = ?, action = ?, author = ?, created_at = ?, corrections = ? WHERE id = ? AND user_id = ?",
+    [value, conform ? 1 : 0, conform ? "" : action, author, now, [point.corrections, line].filter(Boolean).join("\n"), point.id, s.uid],
+  );
+  if (!conform) {
+    await openNC({
+      uid: s.uid,
+      source: "fabrication",
+      description: `Lot ${point.code} (${point.recipe}) : ${point.name} ${num(value)} ${point.unit} hors limites.`,
+      batchCodes: point.code,
+      action,
+      author,
+      category: "fabrication",
+      level: 1,
+    });
+  }
+  done(ret, `${point.name} corrigé pour le lot ${point.code}${conform ? " : conforme." : ". Une non-conformité a été ouverte."} L'ancienne valeur reste visible.`);
 }
 
 /* ---------------- Ventes ---------------- */

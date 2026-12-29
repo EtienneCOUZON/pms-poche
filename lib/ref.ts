@@ -109,7 +109,7 @@ export const CANCEL_REASONS = ["Erreur de frappe", "Mauvaise enceinte", "Saisie 
 export const MOVE_KINDS: Record<string, { label: string; sign: -1 | 0 }> = {
   casse: { label: "Cassé", sign: -1 },
   declasse: { label: "Déclassé", sign: -1 },
-  boutique: { label: "Vente boutique ou marché", sign: -1 },
+  boutique: { label: "Vente au marché ou directe", sign: -1 },
   salarie: { label: "Salariés", sign: -1 },
   don: { label: "Don", sign: -1 },
   perte: { label: "Perte", sign: -1 },

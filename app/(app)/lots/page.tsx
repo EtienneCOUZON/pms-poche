@@ -34,6 +34,7 @@ export default async function Lots({ searchParams }: { searchParams: Promise<{ q
   );
 
   const pending = await pendingPoints(s.uid);
+  const toMeasure = new Set(pending.map((p) => p.batch_id));
   const empty = (l: Lot) => !!l.sold_out || (l.stock !== null && l.stock <= 0);
   const shown =
     q || filt === "tous" ? lots
@@ -80,7 +81,7 @@ export default async function Lots({ searchParams }: { searchParams: Promise<{ q
                     {l.name} · {fr(l.made_on)}{l.stock !== null ? ` · ${l.stock} en stock` : l.quantity ? ` · ${l.quantity}` : ""} · {Number(l.sales)} vente{Number(l.sales) > 1 ? "s" : ""}
                   </div>
                 </Link>
-                {l.blocked ? <span className="pill bad">Bloqué</span> : empty(l) ? <span className="pill grey">Épuisé</span> : <span className="pill grey">DLC {fr(l.dlc)}</span>}
+                {toMeasure.has(l.id) && !l.cancelled_at ? <span className="pill todo">Mesure à faire</span> : l.blocked ? <span className="pill bad">Bloqué</span> : empty(l) ? <span className="pill grey">Épuisé</span> : <span className="pill grey">DLC {fr(l.dlc)}</span>}
               </li>
             ))}
           </ul>
@@ -93,7 +94,7 @@ export default async function Lots({ searchParams }: { searchParams: Promise<{ q
         ) : (
           <div className="rl-list">
             {pending.map((l) => (
-              <Link key={l.batch_id} href={`/recettes/${l.recipe_id}/points#lot-${l.batch_id}`} className="rl todo">
+              <Link key={l.batch_id} href={`/lots/${l.batch_id}#points`} className="rl todo">
                 <span className="tx">
                   <b>{l.recipe} · lot {l.code}</b>
                   <span className="meta">{l.points.map((p) => p.name).join(", ")} · {l.done} sur {l.total} enregistré{l.done > 1 ? "s" : ""}</span>

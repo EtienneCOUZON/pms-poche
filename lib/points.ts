@@ -38,3 +38,17 @@ export async function pendingPoints(uid: number, recipeId?: number): Promise<Pen
   }
   return [...lots.values()].filter((l) => l.points.length > 0);
 }
+
+/** Points critiques d'un lot encore à mesurer (ex. une valeur prise 24 h après le début de la fabrication) */
+export async function lotPendingPoints(uid: number, batchId: number): Promise<PendingPoint[]> {
+  return all<PendingPoint>(
+    `SELECT rc.id AS check_id, rc.name, rc.unit, rc.min_val, rc.max_val, rc.action
+     FROM batches b JOIN recipe_checks rc ON rc.recipe_id = b.recipe_id AND rc.user_id = b.user_id
+     WHERE b.id = ? AND b.user_id = ? AND b.cancelled_at IS NULL
+       AND (rc.created_at = '' OR rc.created_at <= b.created_at)
+       AND NOT EXISTS (SELECT 1 FROM batch_checks bc WHERE bc.batch_id = b.id AND bc.user_id = b.user_id
+                       AND (bc.check_id = rc.id OR (bc.check_id IS NULL AND bc.name = rc.name)))
+     ORDER BY rc.id`,
+    [batchId, uid],
+  );
+}

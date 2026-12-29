@@ -20,7 +20,7 @@ const GROUPS: { h: string; links: L[] }[] = [
     links: [
       { href: "/lots", t: "Mes lots", d: "Fabrications, stock, DLC" },
       { href: "/entree", t: "Entrée", d: "Lait, ingrédients, emballages" },
-      { href: "/sortie", t: "Sortie", d: "Vente pro, boutique, perte, don" },
+      { href: "/sortie", t: "Sortie", d: "Marché, vente pro, perte, don" },
       { href: "/receptions", t: "Réceptions", d: "Historique et fournisseurs" },
       { href: "/ventes", t: "Ventes", d: "Historique et clients" },
       { href: "/etiquettes", t: "Étiquettes", d: "Impression par lot" },

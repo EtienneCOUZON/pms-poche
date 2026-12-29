@@ -10,13 +10,13 @@ import { addMove } from "@/app/actions/plan";
 import { Author, Back, Flash, type Msg } from "@/components/ui";
 import TempInput from "@/components/TempInput";
 
-const TYPES: Record<string, string> = { pro: "Vente pro", boutique: "Boutique ou marché", perte: "Perte", don: "Don", salarie: "Salariés", analyse: "Analyse" };
+const TYPES: Record<string, string> = { boutique: "Marché / vente directe", pro: "Vente pro", perte: "Perte", don: "Don", salarie: "Salariés", analyse: "Analyse" };
 
 /** Sortie : tout ce qui quitte le stock, avec son lot. Le plus ancien lot est proposé en premier. */
 export default async function Sortie({ searchParams }: { searchParams: Promise<{ type?: string } & Awaited<Msg>> }) {
   const s = await requireUser();
   const sp = await searchParams;
-  const type = sp.type && sp.type in TYPES ? sp.type : "pro";
+  const type = sp.type && sp.type in TYPES ? sp.type : "boutique";
   const [lots, clients, profile] = await Promise.all([
     lotsWithStock(s.uid),
     all<{ id: number; name: string; distance_km: number | null }>("SELECT id, name, distance_km FROM clients WHERE user_id = ? ORDER BY name", [s.uid]),
@@ -104,7 +104,7 @@ export default async function Sortie({ searchParams }: { searchParams: Promise<{
           <label htmlFor="quantity">Quantité</label>
           <input id="quantity" name="quantity" inputMode="numeric" required />
           <label htmlFor="note">Précision (facultatif)</label>
-          <input id="note" name="note" placeholder={kind === "analyse" ? "ex. envoyé au laboratoire" : kind === "don" ? "ex. banque alimentaire" : ""} />
+          <input id="note" name="note" placeholder={kind === "analyse" ? "ex. envoyé au laboratoire" : kind === "don" ? "ex. banque alimentaire" : kind === "boutique" ? "ex. marché de Saint-Jean-de-Luz" : ""} />
           <Author />
           <button className="btn" type="submit">Enregistrer la sortie</button>
         </form>

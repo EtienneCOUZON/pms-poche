@@ -106,7 +106,7 @@ export default async function Fabrication({ searchParams }: { searchParams: Prom
         {checks.length > 0 && (
           <section className="card">
             <h2>Points critiques</h2>
-            <p className="meta" style={{ marginTop: -4 }}>Saisissez ceux déjà mesurés ; les autres s&apos;enregistreront depuis la fiche produit.</p>
+            <p className="meta" style={{ marginTop: -4 }}>Saisissez ceux déjà mesurés ; les autres (ex. une mesure à 24 h) se saisiront plus tard depuis la page du lot.</p>
             {checks.map((c) => (
               <div key={c.id}>
                 <label htmlFor={`check_${c.id}`}>
