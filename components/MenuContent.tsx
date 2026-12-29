@@ -10,6 +10,7 @@ const GROUPS: { h: string; links: L[] }[] = [
     links: [
       { href: "/releves", t: "Renseigner un relevé", d: "Température, nettoyage, contrôle" },
       { href: "/historique", t: "Registre des relevés", d: "Tableau filtrable par date" },
+      { href: "/sans-activite", t: "Sans activité", d: "Congés, fermeture, tarissement" },
       { href: "/mesures", t: "Mesures de contrôle", d: "Thermomètres, pH-mètre" },
       { href: "/analyses", t: "Analyses", d: "Prélèvements, résultats, plan" },
       { href: "/non-conformites", t: "Non-conformités", d: "Registre et DDPP" },

@@ -282,6 +282,9 @@ input.out { border-color: var(--red); outline-color: var(--red); }
 .xl td small { display: block; color: var(--mut); font-size: 12px; line-height: 1.3; }
 .xl td.dt { white-space: nowrap; width: 1%; }
 .xl td.dt a { font-weight: 600; }
+.xl tr.pause td, .xl tbody tr.pause:nth-child(even) td { background: var(--warm-bg); color: var(--warm-ink); }
+.xl tr.pause td.dt { padding: 9px 10px; font-weight: 600; }
+.xl tr.pause td small { color: var(--warm-ink); }
 .xl td.val { white-space: nowrap; }
 .xl .c { text-align: center; width: 1%; }
 .xl tbody tr:hover td { background: var(--g-soft); }

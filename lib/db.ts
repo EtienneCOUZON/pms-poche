@@ -259,6 +259,15 @@ const SCHEMA = [
     note TEXT NOT NULL DEFAULT '',
     ${TRACE_BY}
   )`,
+  // Périodes sans activité (congés, fermeture saisonnière, tarissement) : pas de relevés attendus
+  `CREATE TABLE IF NOT EXISTS inactivity_periods (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    start_on TEXT NOT NULL,
+    end_on TEXT NOT NULL,
+    reason TEXT NOT NULL DEFAULT '',
+    ${TRACE_BY}
+  )`,
   `CREATE TABLE IF NOT EXISTS nonconformity_batches (
     nc_id INTEGER NOT NULL,
     batch_id INTEGER NOT NULL,
@@ -426,7 +435,7 @@ export const USER_TABLES = [
   "equipment", "readings", "cleaning_plan", "cleanings", "daily_checks", "nonconformities", "nonconformity_batches",
   "analyses", "password_resets", "team_members", "instruments", "instrument_checks", "analysis_plan", "samples",
   "stock_moves", "setup_steps", "offline_receipts", "controls", "control_records", "analysis_points", "sample_points",
-  "recipe_diagrams", "diagram_steps",
+  "recipe_diagrams", "diagram_steps", "inactivity_periods",
 ] as const;
 
 export async function getDb(): Promise<Client> {
@@ -482,6 +491,6 @@ export async function run(sql: string, args: Args = []) {
 /** Tables dont on peut annuler une ligne (avec motif) — jamais de suppression. */
 export const CANCELLABLE = [
   "receptions", "batches", "sales", "readings", "cleanings", "daily_checks", "analyses",
-  "instrument_checks", "samples", "stock_moves", "control_records",
+  "instrument_checks", "samples", "stock_moves", "control_records", "inactivity_periods",
 ] as const;
 export type Cancellable = (typeof CANCELLABLE)[number];

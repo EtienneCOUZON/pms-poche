@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { addDays, today } from "@/lib/dates";
+import { addDays, fr, today } from "@/lib/dates";
 import { planToday } from "@/lib/tasks";
 import { AnalysisRow, CleanRow, ControlRow, InstrumentRow, ResultRow, TempRow } from "@/components/Releves";
 import { analysisWork } from "@/lib/analyses";
 import { controlsToday } from "@/lib/controles";
 import { Flash, type Msg } from "@/components/ui";
+import { pauseOn } from "@/lib/inactivite";
+import { resumeToday } from "@/app/actions/inactivite";
 
 const DAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -21,7 +23,7 @@ export default async function Aujourdhui({ searchParams }: { searchParams: Msg }
   const m = await searchParams;
   const d = today();
 
-  const [plan, controls, work] = await Promise.all([planToday(s.uid), controlsToday(s.uid), analysisWork(s.uid)]);
+  const [plan, controls, work, pause] = await Promise.all([planToday(s.uid), controlsToday(s.uid), analysisWork(s.uid), pauseOn(s.uid, d)]);
 
   const tempsTodo = plan.equipments.filter((e) => e.value === null);
   // À faire aujourd'hui : ce qui est quotidien ou prévu à une date précise.
@@ -43,14 +45,29 @@ export default async function Aujourdhui({ searchParams }: { searchParams: Msg }
     <>
       <section className="panel">
         <span className="pill">{longDate(d)}</span>
-        <h1>Relevés du jour à faire</h1>
-        <p>{left === 0 ? "Tout est fait pour aujourd'hui. Bravo." : `Encore ${left} relevé${left > 1 ? "s" : ""} à faire aujourd'hui.`}</p>
+        <h1>{pause ? "Période sans activité" : "Relevés du jour à faire"}</h1>
+        <p>
+          {pause
+            ? `Jusqu'au ${fr(pause.end_on)}${pause.reason ? ` (${pause.reason})` : ""} : aucun relevé n'est demandé.`
+            : left === 0 ? "Tout est fait pour aujourd'hui. Bravo." : `Encore ${left} relevé${left > 1 ? "s" : ""} à faire aujourd'hui.`}
+        </p>
       </section>
       <Flash {...m} />
 
       <section className="card">
         <h2>À faire aujourd&apos;hui</h2>
-        {left === 0 ? (
+        {pause ? (
+          <>
+            <p className="meta" style={{ marginTop: -4 }}>
+              Les registres indiquent la période au lieu de jours vides. Vous pouvez quand même noter un relevé si besoin.
+            </p>
+            <form action={resumeToday}>
+              <input type="hidden" name="id" value={pause.id} />
+              <input type="hidden" name="back" value="/" />
+              <button className="btn" type="submit">Reprendre l&apos;activité aujourd&apos;hui</button>
+            </form>
+          </>
+        ) : left === 0 ? (
           <p className="alldone">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17l9-10" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
             Tout est fait pour aujourd&apos;hui.
@@ -86,6 +103,10 @@ export default async function Aujourdhui({ searchParams }: { searchParams: Msg }
         </span>
         <span className="tx"><b>Renseigner un relevé</b><small>Températures, nettoyage, maintenance, nuisibles…</small></span>
       </Link>
+
+      {!pause && (
+        <Link href="/sans-activite" className="btn ghost" style={{ marginTop: 4 }}>Déclarer une période sans activité</Link>
+      )}
 
       <Link href="/historique" className="bigbtn alt">
         <span className="ic" aria-hidden="true">

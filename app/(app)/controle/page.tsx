@@ -3,6 +3,7 @@ import { all, one } from "@/lib/db";
 import { addDays, fr, num, today } from "@/lib/dates";
 import { DECISIONS, FATES, FILIERES, SOURCES, STATUTS } from "@/lib/ref";
 import PrintButton from "@/components/PrintButton";
+import { pausesBetween, pauseSpan } from "@/lib/inactivite";
 
 const isoOk = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
 type C = { cancelled_at: string | null; cancel_reason: string | null };
@@ -46,6 +47,7 @@ export default async function Registre({ searchParams }: { searchParams: Promise
       `SELECT * FROM analyses WHERE user_id = ? AND sampled_on BETWEEN ? AND ? ORDER BY sampled_on`, [s.uid, du, au]),
   ]);
   const user = u!;
+  const pauses = await pausesBetween(s.uid, du, au);
   const live = <T extends C>(x: T[]) => x.filter((r) => !r.cancelled_at);
   const badReadings = live(readings).filter((r) => !r.conform).length;
   const openNC = ncs.filter((n) => !n.closed_at).length;
@@ -80,6 +82,7 @@ export default async function Registre({ searchParams }: { searchParams: Promise
           <div className="stat"><b>{live(readings).length}</b><span>relevés de température{badReadings ? ` (${badReadings} hors limites)` : ""}</span></div>
           <div className="stat"><b>{live(cleanings).length}</b><span>nettoyages</span></div>
           <div className="stat"><b>{ncs.length}</b><span>non-conformités{openNC ? ` (${openNC} ouvertes)` : ", toutes clôturées"}</span></div>
+          {pauses.length > 0 && <div className="stat"><b>{pauses.length}</b><span>période{pauses.length > 1 ? "s" : ""} sans activité</span></div>}
         </div>
       </section>
 
@@ -94,6 +97,22 @@ export default async function Registre({ searchParams }: { searchParams: Promise
           </tbody>
         </table>
       </section>
+
+      {pauses.length > 0 && (
+        <section className="card">
+          <h2>Périodes sans activité déclarées</h2>
+          <p className="meta" style={{ marginTop: -4 }}>Aucune production ni relevé attendu pendant ces périodes : l&apos;absence de relevés est normale.</p>
+          <table>
+            <thead><tr><th>Période</th><th>Motif</th><th>Déclarée par</th></tr></thead>
+            <tbody>{pauses.map((p) => (
+              <tr key={p.id}>
+                <td>{pauseSpan(p).replace(/^./, (c) => c.toUpperCase())}</td><td>{p.reason}</td>
+                <td>{p.author}{p.author ? ", " : ""}le {fr(p.created_at)}</td>
+              </tr>))}
+            </tbody>
+          </table>
+        </section>
+      )}
 
       <section className="card">
         <h2>C · Réceptions des matières premières</h2>

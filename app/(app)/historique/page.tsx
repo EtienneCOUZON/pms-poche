@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { addDays, fr, today } from "@/lib/dates";
 import { registre, TYPES, type TypeKey } from "@/lib/registre";
 import { Back } from "@/components/ui";
+import { pausesBetween, pauseText } from "@/lib/inactivite";
 
 const iso = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
 
@@ -16,7 +17,14 @@ export default async function Registre({ searchParams }: { searchParams: Promise
   if (from > to) [from, to] = [to, from];
   const type = sp.type && sp.type in TYPES ? (sp.type as TypeKey) : "";
 
-  const rows = (await registre(s.uid, from, to)).filter((r) => !type || r.type === type);
+  const [all, pauses] = await Promise.all([registre(s.uid, from, to), pausesBetween(s.uid, from, to)]);
+  const rows = all.filter((r) => !type || r.type === type);
+  // Lignes du tableau : les relevés, et chaque période sans activité placée à sa date de fin (du plus récent au plus ancien)
+  type Item = { k: "r"; ts: string; r: (typeof rows)[number] } | { k: "p"; ts: string; p: (typeof pauses)[number] };
+  const items: Item[] = [
+    ...rows.map((r) => ({ k: "r" as const, ts: r.ts, r })),
+    ...pauses.map((p) => ({ k: "p" as const, ts: `${p.end_on < to ? p.end_on : to} 99`, p })),
+  ].sort((a, b) => (a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : 0));
   const active = rows.filter((r) => !r.cancelled_at);
   const bad = active.filter((r) => !r.ok).length;
 
@@ -67,9 +75,10 @@ export default async function Registre({ searchParams }: { searchParams: Promise
       <p className="meta reg-count">
         {active.length} relevé{active.length > 1 ? "s" : ""}
         {bad > 0 ? <> · <span style={{ color: "var(--red)", fontWeight: 700 }}>{bad} non conforme{bad > 1 ? "s" : ""}</span></> : active.length > 0 ? " · tous conformes" : ""}
+        {pauses.length > 0 ? ` · ${pauses.length} période${pauses.length > 1 ? "s" : ""} sans activité` : ""}
       </p>
 
-      {rows.length === 0 ? (
+      {items.length === 0 ? (
         <section className="card"><p className="meta">Aucun relevé sur cette période.</p></section>
       ) : (
         <div className="xl-wrap">
@@ -83,7 +92,17 @@ export default async function Registre({ searchParams }: { searchParams: Promise
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {items.map((it) => it.k === "p" ? (
+                <tr key={`p-${it.p.id}`} className="pause">
+                  <td className="dt">{fr(it.p.start_on).slice(0, 5)}<small>au {fr(it.p.end_on).slice(0, 5)}</small></td>
+                  <td colSpan={3}>
+                    <Link href="/sans-activite">
+                      <b>Sans activité</b>
+                      <small>{pauseText(it.p).replace(/^Sans activité /, "")}{it.p.author ? ` · ${it.p.author}` : ""}</small>
+                    </Link>
+                  </td>
+                </tr>
+              ) : ((r) => (
                 <tr key={`${r.table}-${r.id}`} className={r.cancelled_at ? "x" : r.ok ? "" : "ko"}>
                   <td className="dt">
                     <Link href={`/historique/saisie?t=${r.table}&id=${r.id}`}>
@@ -101,7 +120,7 @@ export default async function Registre({ searchParams }: { searchParams: Promise
                     {r.cancelled_at ? <span className="st x" title="Annulé">Annulé</span> : r.ok ? <span className="st ok" aria-label="Conforme">✓</span> : <span className="st ko" aria-label="Non conforme">✗</span>}
                   </td>
                 </tr>
-              ))}
+              ))(it.r))}
             </tbody>
           </table>
         </div>
